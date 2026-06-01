@@ -76,13 +76,13 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                 <SidebarNavItem
                     to={ROUTES.uploadRequirements}
                     icon={<LuClipboardList size={18} />}
-                    label="Test Suites"
+                    label="Requirements"
                     onNavigate={onMobileClose}
                 />
                 <SidebarNavItem
                     to={ROUTES.export}
                     icon={<LuFileDown size={18} />}
-                    label="Export & Connect"
+                    label="Exports"
                     onNavigate={onMobileClose}
                 />
                 <SidebarNavItem
@@ -97,10 +97,10 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                 <div className="rounded-[16px] border border-(--landing-border) bg-(--landing-card) p-4">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                            <div
+                            {/* <div
                                 className="h-10 w-10 shrink-0 rounded-full border border-(--landing-border) bg-(--landing-background)/30"
                                 aria-hidden="true"
-                            />
+                            /> */}
 
                             <div className="min-w-0">
                                 <div className="truncate text-sm font-semibold text-(--landing-text)">

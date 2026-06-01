@@ -7,6 +7,8 @@ type UploadTileProps = {
     onClick?: () => void
     bgColor: string
     className?: string
+    disabled?: boolean
+    title?: string
 }
 
 export function UploadTile({
@@ -15,13 +17,19 @@ export function UploadTile({
     onClick,
     bgColor,
     className,
+    disabled,
+    title,
 }: UploadTileProps) {
     return (
         <button
             type="button"
             onClick={onClick}
+            disabled={disabled}
+            title={title}
             className={cn(
                 'flex w-full flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-(--landing-secondary-border) bg-(--landing-card)/40 px-6 py-6 text-(--landing-muted) transition-colors hover:text-(--landing-text) focus-visible:ring-2 focus-visible:ring-(--landing-primary) focus-visible:ring-offset-2 focus-visible:ring-offset-(--landing-background) focus-visible:outline-none',
+                disabled &&
+                    'cursor-not-allowed opacity-60 hover:text-(--landing-muted)',
                 className
             )}
         >

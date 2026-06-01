@@ -7,12 +7,15 @@ import { Button } from '../../../landing/components/Button'
 import { LuBookOpen, LuFileDown, LuRotateCcw } from 'react-icons/lu'
 import { FiFileText } from 'react-icons/fi'
 import { RiFileExcel2Line } from 'react-icons/ri'
+import { useEffect, useState } from 'react'
+import { projectsApi } from '../../../../lib/apiClient'
+import type { Project } from '../../../../types'
 
 type RecentActivityRow = {
     id: string
     format: 'Excel' | 'PDF'
     context: string
-    requestedBy: string
+    createdBy: string
     date: string
     status: 'Completed' | 'Failed'
     action: 'Download Again' | 'Retry'
@@ -22,18 +25,18 @@ const activity: RecentActivityRow[] = [
     {
         id: '1',
         format: 'Excel',
-        context: 'Full Suite',
-        requestedBy: 'Alex Designer',
-        date: 'Oct 24, 2023, 10:42 AM',
+        context: 'Project: Ecommerce API',
+        createdBy: 'Current user',
+        date: 'Jun 01, 2026, 10:42 AM',
         status: 'Completed',
         action: 'Download Again',
     },
     {
         id: '2',
         format: 'PDF',
-        context: 'Executive Summary',
-        requestedBy: 'Sarah Lead',
-        date: 'Oct 23, 2023, 04:15 PM',
+        context: 'Requirement: User login',
+        createdBy: 'Current user',
+        date: 'Jun 01, 2026, 04:15 PM',
         status: 'Completed',
         action: 'Download Again',
     },
@@ -58,11 +61,36 @@ function FormatIcon({ format }: { format: RecentActivityRow['format'] }) {
 }
 
 export function ExportPage() {
+    const [projects, setProjects] = useState<Project[]>([])
+    const [selectedProjectId, setSelectedProjectId] = useState('')
+    const [scope, setScope] = useState<'project' | 'requirement'>('project')
+
+    useEffect(() => {
+        let mounted = true
+
+        async function loadProjects() {
+            try {
+                const data = await projectsApi.fetchAll()
+                if (mounted) setProjects(data)
+            } catch {
+                if (mounted) setProjects([])
+            }
+        }
+
+        void loadProjects()
+
+        return () => {
+            mounted = false
+        }
+    }, [])
+
+    const canExport = selectedProjectId.length > 0
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title="Export & Integrations"
-                subtitle="Manage data exports and third-party tool connections"
+                title="Export Center"
+                subtitle="Generate downloadable files from project requirements and saved test cases"
                 right={
                     <>
                         <Button
@@ -74,7 +102,9 @@ export function ExportPage() {
                         </Button>
                         <IconButton
                             icon={<LuFileDown size={16} />}
-                            aria-label="Download"
+                            aria-label="Download latest export"
+                            title="Select a project and create an export first"
+                            disabled
                         />
                     </>
                 }
@@ -84,6 +114,56 @@ export function ExportPage() {
                 <h2 className="text-sm font-semibold text-(--landing-text)">
                     Export Data
                 </h2>
+
+                <AppCard className="p-4">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <label className="flex flex-col gap-2">
+                            <span className="text-[11px] text-(--landing-subtle)">
+                                Project
+                            </span>
+                            <select
+                                value={selectedProjectId}
+                                onChange={(event) =>
+                                    setSelectedProjectId(event.target.value)
+                                }
+                                className="rounded-[12px] border border-(--landing-border) bg-(--landing-card) px-3 py-3 text-xs text-(--landing-text) focus-visible:ring-2 focus-visible:ring-(--landing-primary) focus-visible:outline-none"
+                            >
+                                <option value="">Select project</option>
+                                {projects.map((project) => (
+                                    <option key={project.id} value={project.id}>
+                                        {project.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+
+                        <label className="flex flex-col gap-2">
+                            <span className="text-[11px] text-(--landing-subtle)">
+                                Scope
+                            </span>
+                            <select
+                                value={scope}
+                                onChange={(event) =>
+                                    setScope(
+                                        event.target.value as
+                                            | 'project'
+                                            | 'requirement'
+                                    )
+                                }
+                                className="rounded-[12px] border border-(--landing-border) bg-(--landing-card) px-3 py-3 text-xs text-(--landing-text) focus-visible:ring-2 focus-visible:ring-(--landing-primary) focus-visible:outline-none"
+                            >
+                                <option value="project">Entire Project</option>
+                                <option value="requirement" disabled>
+                                    Selected Requirement
+                                </option>
+                            </select>
+                        </label>
+                    </div>
+                    <p className="mt-3 text-xs text-(--landing-subtle)">
+                        Export actions will use the selected project and scope.
+                    </p>
+                </AppCard>
+
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <AppCard className="flex flex-col justify-between gap-6">
                         <div>
@@ -97,9 +177,9 @@ export function ExportPage() {
                                 Export to Excel
                             </h3>
                             <p className="mt-2 text-xs text-(--landing-muted)">
-                                Download full test case repository including
-                                metadata, steps, expected results, and pass/fail
-                                history logs.
+                                Download saved test cases for the selected
+                                project, including steps, expected results, and
+                                requirement metadata.
                             </p>
                         </div>
                         <div className="flex justify-end">
@@ -107,6 +187,7 @@ export function ExportPage() {
                                 variant="secondary"
                                 size="sm"
                                 className="text-emerald-300"
+                                disabled={!canExport}
                             >
                                 Generate XLSX
                             </Button>
@@ -122,9 +203,9 @@ export function ExportPage() {
                                 Export to PDF
                             </h3>
                             <p className="mt-2 text-xs text-(--landing-muted)">
-                                Generate a read-only executive summary report
-                                suitable for stakeholders, with charts and key
-                                insights included.
+                                Generate a project report with requirement
+                                counts, generated test cases, and type
+                                distribution.
                             </p>
                         </div>
                         <div className="flex justify-end">
@@ -132,6 +213,7 @@ export function ExportPage() {
                                 variant="secondary"
                                 size="sm"
                                 className="text-red-300"
+                                disabled={!canExport}
                             >
                                 Generate PDF
                             </Button>
@@ -157,7 +239,7 @@ export function ExportPage() {
                     columns={[
                         {
                             key: 'format',
-                            header: 'Format / Context',
+                            header: 'Format / Scope',
                             cell: (row) => (
                                 <div className="flex items-center gap-3 text-(--landing-text)">
                                     <FormatIcon format={row.format} />
@@ -168,13 +250,13 @@ export function ExportPage() {
                             ),
                         },
                         {
-                            key: 'requestedBy',
-                            header: 'Requested By',
-                            cell: (row) => row.requestedBy,
+                            key: 'createdBy',
+                            header: 'Created By',
+                            cell: (row) => row.createdBy,
                         },
                         {
                             key: 'date',
-                            header: 'Date',
+                            header: 'Created At',
                             cell: (row) => row.date,
                         },
                         {

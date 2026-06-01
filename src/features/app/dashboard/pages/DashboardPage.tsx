@@ -26,32 +26,32 @@ const rows: RecentGenerationRow[] = [
     {
         id: '1',
         status: 'Generated',
-        module: 'Authentication',
+        module: 'User login / Ecommerce API',
         type: 'Boundary',
         coverage: '92%',
-        date: 'Oct 24, 2023',
+        date: 'Jun 01, 2026',
     },
     {
         id: '2',
         status: 'Processing',
-        module: 'Payment Gateway',
+        module: 'Payment Gateway / Checkout API',
         type: 'Negative',
         coverage: 'Pending',
-        date: 'Oct 24, 2023',
+        date: 'Jun 01, 2026',
     },
     {
         id: '3',
         status: 'Generated',
-        module: 'User Profile',
+        module: 'Profile update / Customer Portal',
         type: 'Positive',
         coverage: '88%',
-        date: 'Oct 23, 2023',
+        date: 'May 31, 2026',
     },
 ]
 
 const bars = [
     { label: 'Auth', value: 240 },
-    { label: '', value: 330 },
+    { label: 'Checkout', value: 330 },
     { label: 'Search', value: 180 },
     { label: 'Profile', value: 210 },
     { label: 'Cart', value: 150 },
@@ -59,6 +59,12 @@ const bars = [
 ]
 
 export function DashboardPage() {
+    const todayLabel = new Intl.DateTimeFormat('en', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+    }).format(new Date())
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
@@ -73,7 +79,7 @@ export function DashboardPage() {
                                     aria-hidden="true"
                                     className="text-(--landing-primary)"
                                 />
-                                Feb 24, 2026
+                                {todayLabel}
                             </span>
                             <span className="h-5 w-px bg-(--landing-border)" />
                             <span>Last 30 Days</span>
@@ -133,7 +139,7 @@ export function DashboardPage() {
                         aria-hidden="true"
                     />
                     <div className="relative text-sm font-semibold text-(--landing-subtle)">
-                        AI Confidence Score
+                        Generation Success Rate
                     </div>
                     <div className="relative mt-3 text-4xl font-bold text-(--landing-text)">
                         98.5%
@@ -145,7 +151,7 @@ export function DashboardPage() {
                 <AppCard className="min-h-[280px] p-8">
                     <div className="flex items-center justify-between">
                         <h2 className="text-base font-semibold text-(--landing-text)">
-                            Test Coverage
+                            Requirements Coverage
                         </h2>
                         <span className="text-xs font-semibold text-(--landing-subtle)">
                             Real-time
@@ -229,7 +235,7 @@ export function DashboardPage() {
 
                 <AppCard className="min-h-[280px] p-8">
                     <h2 className="text-base font-semibold text-(--landing-text)">
-                        Test Cases per Feature
+                        Test Cases per Project
                     </h2>
 
                     <div className="mt-7 grid grid-cols-[34px_1fr] gap-4">
@@ -306,7 +312,7 @@ export function DashboardPage() {
                             },
                             {
                                 key: 'module',
-                                header: 'Module',
+                                header: 'Requirement / Project',
                                 cell: (row) => (
                                     <span className="font-semibold text-(--landing-text)">
                                         {row.module}
@@ -339,12 +345,12 @@ export function DashboardPage() {
                             },
                             {
                                 key: 'coverage',
-                                header: 'Coverage',
+                                header: 'Requirement Coverage',
                                 cell: (row) => row.coverage,
                             },
                             {
                                 key: 'date',
-                                header: 'Date',
+                                header: 'Generated At',
                                 cell: (row) => row.date,
                             },
                             {

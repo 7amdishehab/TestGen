@@ -269,15 +269,46 @@ export function UploadRequirementsPage() {
         }
     }
 
+    if (!projectId) {
+        return (
+            <div className="flex flex-col gap-8">
+                <PageHeader
+                    title="Requirements & Test Cases"
+                    subtitle="Select a project first to manage its requirements and generated test cases."
+                    right={
+                        <Badge className="text-xs">
+                            PROJECT REQUIRED
+                        </Badge>
+                    }
+                />
+
+                <AppCard>
+                    <EmptyState
+                        icon={
+                            <LuClipboardList size={18} aria-hidden="true" />
+                        }
+                        title="No project selected"
+                        description="Open the Projects page and choose a project to manage its requirements."
+                        action={
+                            <Button as="link" to={ROUTES.projects} size="sm">
+                                Go to Projects
+                            </Button>
+                        }
+                    />
+                </AppCard>
+            </div>
+        )
+    }
+
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={project ? project.name : 'Define Test Scope'}
+                title={project ? project.name : 'Requirements & Test Cases'}
                 subtitle={
                     project
                         ? project.description ||
                           'Manage requirements and generate comprehensive test cases.'
-                        : 'Paste documentation or upload files to generate comprehensive test cases.'
+                        : 'Manage requirements and generate comprehensive test cases.'
                 }
                 right={<Badge className="text-xs">AI POWERED SESSION</Badge>}
             />
@@ -320,7 +351,11 @@ export function UploadRequirementsPage() {
 
                         <div className="border-t border-(--landing-secondary-border) pt-6">
                             <p className="text-[11px] tracking-widest text-(--landing-muted)">
-                                OR UPLOAD SOURCE FILES
+                                OR IMPORT SOURCE FILES
+                            </p>
+                            <p className="mt-2 text-xs text-(--landing-subtle)">
+                                File import is ready in the UI and will be
+                                enabled when the import endpoint is available.
                             </p>
 
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -331,6 +366,8 @@ export function UploadRequirementsPage() {
                                     label="Upload PDF"
                                     bgColor="bg-[#F87171]/10"
                                     onClick={handlePickFile}
+                                    disabled
+                                    title="Requirement import endpoint is not available yet"
                                 />
                                 <UploadTile
                                     icon={
@@ -342,6 +379,8 @@ export function UploadRequirementsPage() {
                                     label="Upload Word"
                                     bgColor="bg-[#3B82F6]/10"
                                     onClick={handlePickFile}
+                                    disabled
+                                    title="Requirement import endpoint is not available yet"
                                 />
                                 <UploadTile
                                     icon={
@@ -353,6 +392,8 @@ export function UploadRequirementsPage() {
                                     label="Upload Excel"
                                     bgColor="bg-[#10B981]/10"
                                     onClick={handlePickFile}
+                                    disabled
+                                    title="Requirement import endpoint is not available yet"
                                 />
                             </div>
 
@@ -373,9 +414,9 @@ export function UploadRequirementsPage() {
                             <div className="flex items-center gap-2 text-[11px] text-(--landing-muted)">
                                 <CiCircleAlert size={18} aria-hidden="true" />
                                 <span>
-                                    AI Model:{' '}
+                                    Generation Mode:{' '}
                                     <span className="font-semibold text-(--landing-text)">
-                                        TestGen-v4 (Latest)
+                                        Standard
                                     </span>
                                 </span>
                             </div>

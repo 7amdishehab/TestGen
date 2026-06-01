@@ -294,7 +294,12 @@ export function ProjectsPage() {
                             </div>
                         ) : projects.length === 0 ? (
                             <EmptyState
-                                icon={<LuClipboardList size={18} aria-hidden="true" />}
+                                icon={
+                                    <LuClipboardList
+                                        size={18}
+                                        aria-hidden="true"
+                                    />
+                                }
                                 title={
                                     search.trim()
                                         ? 'No matching projects'

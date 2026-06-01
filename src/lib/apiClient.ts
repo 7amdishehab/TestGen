@@ -11,6 +11,7 @@ const BASE_URL =
     env.NEXT_PUBLIC_API_BASE_URL ||
     env.VITE_API_BASE_URL ||
     (import.meta.env.DEV ? '' : 'http://localhost:8072')
+// 'http://localhost:8072'
 
 const MOCK_DB_KEY = 'testgen_mock_db'
 
@@ -29,7 +30,8 @@ function createEmptyMockDb(): MockDb {
             {
                 id: 1,
                 name: 'E-commerce Platform',
-                description: 'Mock project used when the backend is unavailable.',
+                description:
+                    'Mock project used when the backend is unavailable.',
                 createdAt: new Date().toISOString(),
                 lastModifiedAt: null,
             },
@@ -485,7 +487,8 @@ export const requirementsApi = {
         apiRequestWithFallback<SavedTestCase[]>(
             `/testcasegenerator/requirements/api/${requirementId}/testcases`,
             {},
-            async () => readMockDb().testCasesByRequirementId[requirementId] ?? []
+            async () =>
+                readMockDb().testCasesByRequirementId[requirementId] ?? []
         ),
 
     deleteTestCases: (requirementId: number) =>
