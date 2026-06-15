@@ -14,6 +14,7 @@ import { PrimaryButton } from '../components/PrimaryButton'
 type FormErrors = {
     email?: string
     password?: string
+    verificationCode?: string
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -26,9 +27,14 @@ export function SignInPage() {
     const { login } = useAuth()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [rememberMe, setRememberMe] = useState(false)
+    const [verificationCode, setVerificationCode] = useState('')
+    const [needsVerification, setNeedsVerification] = useState(false)
     const [errors, setErrors] = useState<FormErrors>({})
     const [error, setError] = useState<string | null>(null)
+    const [message, setMessage] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
+    const [isVerifying, setIsVerifying] = useState(false)
 
     async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -46,16 +52,75 @@ export function SignInPage() {
 
         setIsLoading(true)
         setError(null)
+        setMessage(null)
         try {
-            const data = await authApi.signIn({ email, password })
+            const data = await authApi.signIn({ email, password, rememberMe })
             login(data)
             navigate(ROUTES.dashboard)
         } catch (err) {
-            setError(
+            const message =
                 err instanceof Error ? err.message : 'Invalid email or password'
-            )
+            setError(message)
+            if (message.toLowerCase().includes('not verified')) {
+                setNeedsVerification(true)
+            }
         } finally {
             setIsLoading(false)
+        }
+    }
+
+    async function handleVerifyEmail() {
+        const nextErrors: FormErrors = {}
+        if (!emailPattern.test(email)) nextErrors.email = 'Enter your email'
+        if (!verificationCode.trim()) {
+            nextErrors.verificationCode = 'Verification code is required'
+        }
+        setErrors(nextErrors)
+        if (Object.keys(nextErrors).length > 0) return
+
+        setIsVerifying(true)
+        setError(null)
+        setMessage(null)
+        try {
+            const result = await authApi.verifyEmail({
+                email,
+                code: verificationCode.trim(),
+            })
+            setNeedsVerification(false)
+            setVerificationCode('')
+            setMessage(result || 'Email verified successfully')
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Unable to verify this email'
+            )
+        } finally {
+            setIsVerifying(false)
+        }
+    }
+
+    async function handleResendVerification() {
+        if (!emailPattern.test(email)) {
+            setErrors({ email: 'Enter your email before requesting a code' })
+            return
+        }
+
+        setIsVerifying(true)
+        setError(null)
+        setMessage(null)
+        try {
+            const result = await authApi.resendVerificationCode({ email })
+            setNeedsVerification(true)
+            setMessage(result || 'Verification code sent successfully')
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Unable to resend verification code'
+            )
+        } finally {
+            setIsVerifying(false)
         }
     }
 
@@ -88,12 +153,8 @@ export function SignInPage() {
                     placeholder="name@gmail.com"
                     required
                     icon={<FiMail size={18} />}
+                    error={errors.email}
                 />
-                {errors.email ? (
-                    <p className="-mt-3 text-xs text-red-300">
-                        {errors.email}
-                    </p>
-                ) : null}
                 <PasswordField
                     id={passwordId}
                     name="password"
@@ -112,17 +173,55 @@ export function SignInPage() {
                         </Link>
                     }
                 />
-                {errors.password ? (
-                    <p className="-mt-3 text-xs text-red-300">
-                        {errors.password}
-                    </p>
-                ) : null}
                 <div className="flex items-center justify-between gap-4">
-                    <CheckboxField id={rememberId} name="remember">
+                    <CheckboxField
+                        id={rememberId}
+                        name="remember"
+                        checked={rememberMe}
+                        onChange={(event) =>
+                            setRememberMe(event.target.checked)
+                        }
+                    >
                         Remember me for 30 days
                     </CheckboxField>
                 </div>
 
+                {needsVerification ? (
+                    <div className="flex flex-col gap-3">
+                        <InputField
+                            id={`${emailId}-verification`}
+                            name="verificationCode"
+                            label="Verification Code"
+                            type="text"
+                            value={verificationCode}
+                            onChange={(event) =>
+                                setVerificationCode(event.target.value)
+                            }
+                            autoComplete="one-time-code"
+                            placeholder="Enter email code"
+                            error={errors.verificationCode}
+                        />
+                        <div className="flex flex-wrap items-center gap-3">
+                            <PrimaryButton
+                                type="button"
+                                disabled={isVerifying}
+                                onClick={() => void handleVerifyEmail()}
+                            >
+                                {isVerifying ? 'Verifying...' : 'Verify Email'}
+                            </PrimaryButton>
+                            <button
+                                type="button"
+                                className="text-xs font-medium text-(--color-primary) hover:underline focus-visible:ring-2 focus-visible:ring-(--color-primary) focus-visible:ring-offset-2 focus-visible:ring-offset-(--color-card) focus-visible:outline-none"
+                                onClick={() => void handleResendVerification()}
+                                disabled={isVerifying}
+                            >
+                                Resend code
+                            </button>
+                        </div>
+                    </div>
+                ) : null}
+
+                {message ? <Toast variant="success">{message}</Toast> : null}
                 {error ? <Toast variant="error">{error}</Toast> : null}
 
                 <PrimaryButton type="submit" disabled={isLoading}>

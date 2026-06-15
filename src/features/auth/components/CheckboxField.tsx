@@ -1,17 +1,16 @@
-import type { ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 
-type CheckboxFieldProps = {
+type CheckboxFieldProps = Omit<ComponentPropsWithoutRef<'input'>, 'type'> & {
     id: string
     name: string
     children: ReactNode
-    required?: boolean
 }
 
 export function CheckboxField({
     id,
     name,
     children,
-    required,
+    ...props
 }: CheckboxFieldProps) {
     return (
         <label
@@ -22,7 +21,7 @@ export function CheckboxField({
                 id={id}
                 name={name}
                 type="checkbox"
-                required={required}
+                {...props}
                 className="mt-0.5 size-4 rounded border-(--color-border) bg-(--color-input) accent-(--color-primary)"
             />
             <span>{children}</span>

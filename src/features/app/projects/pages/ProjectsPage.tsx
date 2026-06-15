@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-    LuBell,
     LuClipboardList,
     LuPencil,
     LuPlus,
     LuSearch,
     LuTrash2,
+    LuX,
+    LuFolderOpen,
 } from 'react-icons/lu'
 import { useNavigate } from 'react-router-dom'
 import { AppCard } from '../../shared/components/AppCard'
@@ -14,6 +15,7 @@ import { PageHeader } from '../../shared/components/PageHeader'
 import { Button } from '../../../landing/components/Button'
 import { InlineField } from '../../../landing/components/InlineField'
 import { Toast } from '../../../../components/ui/Toast'
+import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog'
 import { ROUTES } from '../../../../constants/routes'
 import { projectsApi } from '../../../../lib/apiClient'
 import type { Project } from '../../../../types'
@@ -46,6 +48,12 @@ export function ProjectsPage() {
         variant: 'success' | 'error'
         message: string
     } | null>(null)
+    const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
+
+    const showToast = (variant: 'success' | 'error', message: string) => {
+        setToast({ variant, message })
+        window.setTimeout(() => setToast(null), 4000)
+    }
 
     const fetchProjects = useCallback(async () => {
         setIsLoading(true)
@@ -56,7 +64,7 @@ export function ProjectsPage() {
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         } finally {
             setIsLoading(false)
         }
@@ -82,11 +90,11 @@ export function ProjectsPage() {
             } catch (err) {
                 const message = getErrorMessage(err)
                 setError(message)
-                setToast({ variant: 'error', message })
+                showToast('error', message)
             } finally {
                 setIsLoading(false)
             }
-        }, 300)
+        }, 350)
 
         return () => window.clearTimeout(timeout)
     }, [fetchProjects, search])
@@ -95,6 +103,8 @@ export function ProjectsPage() {
         if (!form.name.trim()) return 'Project name is required'
         if (form.name.trim().length < 2)
             return 'Project name must be at least 2 characters'
+        if (form.name.trim().length > 30)
+            return 'Project name cannot exceed 30 characters'
         return null
     }, [form.name])
 
@@ -102,6 +112,13 @@ export function ProjectsPage() {
         event.preventDefault()
         if (formError) {
             setError(formError)
+            return
+        }
+
+        if (form.description.trim() && form.description.trim().length < 10) {
+            const msg = 'Project description must be at least 10 characters'
+            setError(msg)
+            showToast('error', msg)
             return
         }
 
@@ -121,31 +138,27 @@ export function ProjectsPage() {
                             : project
                     )
                 )
-                setToast({
-                    variant: 'success',
-                    message: 'Project updated successfully',
-                })
+                showToast('success', 'Project updated successfully')
             } else {
                 await projectsApi.create(payload)
                 await fetchProjects()
-                setToast({
-                    variant: 'success',
-                    message: 'Project created successfully',
-                })
+                showToast('success', 'Project created successfully')
             }
             setForm(emptyForm)
             setEditingProject(null)
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         } finally {
             setIsSaving(false)
         }
     }
 
-    async function handleDelete(project: Project) {
-        if (!window.confirm(`Delete "${project.name}"?`)) return
+    async function handleConfirmDelete() {
+        if (!confirmDelete) return
+        const project = confirmDelete
+        setConfirmDelete(null)
 
         setError(null)
         try {
@@ -153,14 +166,11 @@ export function ProjectsPage() {
             setProjects((current) =>
                 current.filter((item) => item.id !== project.id)
             )
-            setToast({
-                variant: 'success',
-                message: 'Project deleted successfully',
-            })
+            showToast('success', 'Project deleted successfully')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         }
     }
 
@@ -170,6 +180,7 @@ export function ProjectsPage() {
             name: project.name,
             description: project.description ?? '',
         })
+        setError(null)
     }
 
     function openProject(project: Project) {
@@ -190,14 +201,11 @@ export function ProjectsPage() {
                             onClick={() => {
                                 setEditingProject(null)
                                 setForm(emptyForm)
+                                setError(null)
                             }}
                         >
                             New Project
                         </Button>
-                        <IconButton
-                            icon={<LuBell size={16} />}
-                            aria-label="Notifications"
-                        />
                     </>
                 }
             />
@@ -205,6 +213,16 @@ export function ProjectsPage() {
             {toast ? (
                 <Toast variant={toast.variant}>{toast.message}</Toast>
             ) : null}
+
+            <ConfirmDialog
+                open={confirmDelete !== null}
+                title={`Delete "${confirmDelete?.name ?? ''}"?`}
+                description="All requirements and generated test cases within this project will be permanently removed. This cannot be undone."
+                confirmLabel="Delete Project"
+                cancelLabel="Keep It"
+                onConfirm={() => void handleConfirmDelete()}
+                onCancel={() => setConfirmDelete(null)}
+            />
 
             <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <AppCard className="lg:col-span-1">
@@ -228,7 +246,7 @@ export function ProjectsPage() {
                         />
                         <InlineField
                             label="Description"
-                            placeholder="Short description"
+                            placeholder="Short description (optional)"
                             value={form.description}
                             onChange={(event) =>
                                 setForm((current) => ({
@@ -246,9 +264,11 @@ export function ProjectsPage() {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
+                                    leftIcon={<LuX size={14} />}
                                     onClick={() => {
                                         setEditingProject(null)
                                         setForm(emptyForm)
+                                        setError(null)
                                     }}
                                 >
                                     Cancel
@@ -269,18 +289,30 @@ export function ProjectsPage() {
                     <div className="flex flex-col gap-5">
                         <InlineField
                             label=""
-                            placeholder="Search projects"
+                            placeholder="Search projects..."
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            leftIcon={<LuSearch size={16} />}
+                            leftIcon={<LuSearch size={15} />}
+                            rightSlot={
+                                search ? (
+                                    <button
+                                        type="button"
+                                        aria-label="Clear search"
+                                        className="text-(--landing-subtle) hover:text-(--landing-text)"
+                                        onClick={() => setSearch('')}
+                                    >
+                                        <LuX size={14} />
+                                    </button>
+                                ) : undefined
+                            }
                         />
 
                         {isLoading ? (
                             <div className="grid grid-cols-1 gap-3">
-                                {[1, 2].map((item) => (
+                                {[1, 2, 3].map((item) => (
                                     <div
                                         key={item}
-                                        className="rounded-[12px] border border-(--landing-border) p-4"
+                                        className="rounded-[12px] border border-[#2d3547] p-4"
                                     >
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="w-2/3">
@@ -316,7 +348,11 @@ export function ProjectsPage() {
                                 {projects.map((project) => (
                                     <div
                                         key={project.id}
-                                        className="rounded-[12px] border border-(--landing-border) bg-(--landing-background)/20 p-4"
+                                        className={`rounded-[12px] border p-4 transition-colors ${
+                                            editingProject?.id === project.id
+                                                ? 'border-(--landing-primary)/50 bg-(--landing-primary)/5'
+                                                : 'border-[#2d3547] bg-(--landing-background)/20 hover:border-[#3d4a60]'
+                                        }`}
                                     >
                                         <div className="flex items-start justify-between gap-4">
                                             <button
@@ -350,18 +386,17 @@ export function ProjectsPage() {
                                                     }
                                                     aria-label="Delete project"
                                                     onClick={() =>
-                                                        void handleDelete(
-                                                            project
-                                                        )
+                                                        setConfirmDelete(project)
                                                     }
                                                 />
                                             </div>
                                         </div>
                                         <button
                                             type="button"
-                                            className="mt-4 text-xs font-semibold text-(--landing-primary) hover:underline"
+                                            className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-(--landing-primary) hover:underline"
                                             onClick={() => openProject(project)}
                                         >
+                                            <LuFolderOpen size={13} />
                                             Open requirements
                                         </button>
                                     </div>

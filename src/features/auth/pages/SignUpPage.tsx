@@ -13,25 +13,28 @@ import { PrimaryButton } from '../components/PrimaryButton'
 type FormErrors = {
     username?: string
     email?: string
+    jobDescription?: string
     password?: string
     confirmPassword?: string
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const usernamePattern = /^[a-zA-Z0-9._-]+$/
 
 export function SignUpPage() {
-    const fullNameId = useId()
+    const usernameId = useId()
     const emailId = useId()
+    const jobDescriptionId = useId()
     const passwordId = useId()
     const confirmPasswordId = useId()
     const termsId = useId()
     const navigate = useNavigate()
     const [username, setUsername] = useState('')
     const [email, setEmail] = useState('')
+    const [jobDescription, setJobDescription] = useState('')
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [errors, setErrors] = useState<FormErrors>({})
-    const [message, setMessage] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
 
@@ -39,15 +42,25 @@ export function SignUpPage() {
         event.preventDefault()
 
         const nextErrors: FormErrors = {}
-        if (!username.trim()) {
+        const sanitizedUsername = username.trim()
+        const sanitizedEmail = email.trim()
+        const sanitizedJobDescription = jobDescription.trim()
+
+        if (!sanitizedUsername) {
             nextErrors.username = 'Username is required'
-        } else if (username.trim().length < 3) {
+        } else if (sanitizedUsername.length < 3) {
             nextErrors.username = 'Username must be at least 3 characters'
+        } else if (!usernamePattern.test(sanitizedUsername)) {
+            nextErrors.username =
+                'Username can only use letters, numbers, dots, underscores, and hyphens'
         }
-        if (!email.trim()) {
+        if (!sanitizedEmail) {
             nextErrors.email = 'Email is required'
-        } else if (!emailPattern.test(email)) {
+        } else if (!emailPattern.test(sanitizedEmail)) {
             nextErrors.email = 'Enter a valid email address'
+        }
+        if (!sanitizedJobDescription) {
+            nextErrors.jobDescription = 'Job description is required'
         }
         if (!password) {
             nextErrors.password = 'Password is required'
@@ -63,15 +76,15 @@ export function SignUpPage() {
 
         setIsLoading(true)
         setError(null)
-        setMessage(null)
         try {
             await authApi.signUp({
-                username: username.trim(),
-                email,
+                username: sanitizedUsername,
+                email: sanitizedEmail,
                 password,
+                jobDescription: sanitizedJobDescription,
             })
-            setMessage('Account created successfully')
-            window.setTimeout(() => navigate(ROUTES.signIn), 1500)
+            // Redirect to verify email page with the email prefilled
+            navigate(ROUTES.verifyEmail, { state: { email: sanitizedEmail } })
         } catch (err) {
             setError(
                 err instanceof Error
@@ -102,22 +115,18 @@ export function SignUpPage() {
         >
             <form className="flex flex-col gap-7" onSubmit={onSubmit}>
                 <InputField
-                    id={fullNameId}
+                    id={usernameId}
                     name="username"
-                    label="Full Name"
+                    label="Username"
                     type="text"
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
-                    autoComplete="name"
-                    placeholder="name"
+                    autoComplete="username"
+                    placeholder="username"
                     required
                     icon={<FiUser size={18} />}
+                    error={errors.username}
                 />
-                {errors.username ? (
-                    <p className="-mt-5 text-xs text-red-300">
-                        {errors.username}
-                    </p>
-                ) : null}
 
                 <InputField
                     id={emailId}
@@ -130,12 +139,22 @@ export function SignUpPage() {
                     placeholder="name@gmail.com"
                     required
                     icon={<FiMail size={18} />}
+                    error={errors.email}
                 />
-                {errors.email ? (
-                    <p className="-mt-5 text-xs text-red-300">
-                        {errors.email}
-                    </p>
-                ) : null}
+
+                <InputField
+                    id={jobDescriptionId}
+                    name="jobDescription"
+                    label="Job Description"
+                    type="text"
+                    value={jobDescription}
+                    onChange={(event) => setJobDescription(event.target.value)}
+                    autoComplete="organization-title"
+                    placeholder="Job Description"
+                    required
+                    icon={<FiUser size={18} />}
+                    error={errors.jobDescription}
+                />
 
                 <PasswordField
                     id={passwordId}
@@ -146,12 +165,8 @@ export function SignUpPage() {
                     autoComplete="new-password"
                     placeholder="••••••••"
                     required
+                    error={errors.password}
                 />
-                {errors.password ? (
-                    <p className="-mt-5 text-xs text-red-300">
-                        {errors.password}
-                    </p>
-                ) : null}
 
                 <PasswordField
                     id={confirmPasswordId}
@@ -162,12 +177,8 @@ export function SignUpPage() {
                     autoComplete="new-password"
                     placeholder="••••••••"
                     required
+                    error={errors.confirmPassword}
                 />
-                {errors.confirmPassword ? (
-                    <p className="-mt-5 text-xs text-red-300">
-                        {errors.confirmPassword}
-                    </p>
-                ) : null}
 
                 <CheckboxField id={termsId} name="terms" required>
                     <div className="text-[12px]">
@@ -189,7 +200,6 @@ export function SignUpPage() {
                     </div>
                 </CheckboxField>
 
-                {message ? <Toast variant="success">{message}</Toast> : null}
                 {error ? <Toast variant="error">{error}</Toast> : null}
 
                 <PrimaryButton

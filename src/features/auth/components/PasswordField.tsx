@@ -3,11 +3,15 @@ import { FiEye, FiEyeOff, FiLock } from 'react-icons/fi'
 import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { InputField } from './InputField'
 
-type PasswordFieldProps = Omit<ComponentPropsWithoutRef<'input'>, 'size' | 'type'> & {
+type PasswordFieldProps = Omit<
+    ComponentPropsWithoutRef<'input'>,
+    'size' | 'type'
+> & {
     id: string
     name: string
     label: string
     labelRight?: ReactNode
+    error?: string
 }
 
 export function PasswordField({
@@ -18,6 +22,7 @@ export function PasswordField({
     autoComplete,
     required,
     labelRight,
+    error,
     ...props
 }: PasswordFieldProps) {
     const [showPassword, setShowPassword] = useState(false)
@@ -32,6 +37,7 @@ export function PasswordField({
             autoComplete={autoComplete}
             placeholder={placeholder}
             required={required}
+            error={error}
             icon={<FiLock size={18} />}
             {...props}
             rightSlot={

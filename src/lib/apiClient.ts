@@ -1,504 +1,468 @@
 import type {
     AuthUser,
-    GeneratedTestCase,
+    DashboardSummary,
+    ExportFormat,
     Project,
     Requirement,
     SavedTestCase,
+    UserProfile,
 } from '../types'
+import { clearStoredAuthToken, getStoredAuthToken } from '../services/storage'
 
 const env = import.meta.env as Record<string, string | undefined>
-const BASE_URL =
+const RAW_BASE_URL =
     env.NEXT_PUBLIC_API_BASE_URL ||
     env.VITE_API_BASE_URL ||
-    (import.meta.env.DEV ? '' : 'http://localhost:8072')
-// 'http://localhost:8072'
+    'http://localhost:8072'
+const NORMALIZED_BASE_URL = RAW_BASE_URL.replace(/\/$/, '')
+const DEV_GATEWAY_URLS = new Set([
+    'http://localhost:8072',
+    'http://127.0.0.1:8072',
+])
+const BASE_URL =
+    import.meta.env.DEV && DEV_GATEWAY_URLS.has(NORMALIZED_BASE_URL)
+        ? ''
+        : NORMALIZED_BASE_URL
 
-const MOCK_DB_KEY = 'testgen_mock_db'
-
-type MockDb = {
-    projects: Project[]
-    requirements: Requirement[]
-    testCasesByRequirementId: Record<number, SavedTestCase[]>
-    nextProjectId: number
-    nextRequirementId: number
-    nextTestCaseId: number
+type StatusEnvelope = {
+    statusCode: string
+    statusMsg: string
 }
 
-function createEmptyMockDb(): MockDb {
-    return {
-        projects: [
-            {
-                id: 1,
-                name: 'E-commerce Platform',
-                description:
-                    'Mock project used when the backend is unavailable.',
-                createdAt: new Date().toISOString(),
-                lastModifiedAt: null,
-            },
-        ],
-        requirements: [
-            {
-                id: 1,
-                title: 'User login',
-                userStory:
-                    'As a user, I want to log in using email and password so that I can access my account securely.',
-                projectId: 1,
-                createdAt: new Date().toISOString(),
-                lasModifiedAt: null,
-            },
-        ],
-        testCasesByRequirementId: {
-            1: [
-                {
-                    id: 1,
-                    title: 'Valid login',
-                    type: 'positive',
-                    steps: [
-                        'Open the login page',
-                        'Enter a valid email address',
-                        'Enter a valid password',
-                        'Click Sign In',
-                    ],
-                    expected_result: 'The user is redirected to the dashboard',
-                },
-            ],
-        },
-        nextProjectId: 2,
-        nextRequirementId: 2,
-        nextTestCaseId: 2,
+type RequestOptions = RequestInit & {
+    skipAuth?: boolean
+}
+
+class ApiRequestError extends Error {
+    status: number
+
+    constructor(message: string, status: number) {
+        super(message)
+        this.name = 'ApiRequestError'
+        this.status = status
     }
 }
 
-function readMockDb(): MockDb {
-    if (typeof window === 'undefined') return createEmptyMockDb()
-
-    const stored = window.localStorage.getItem(MOCK_DB_KEY)
-    if (!stored) {
-        const initial = createEmptyMockDb()
-        window.localStorage.setItem(MOCK_DB_KEY, JSON.stringify(initial))
-        return initial
-    }
-
-    try {
-        return JSON.parse(stored) as MockDb
-    } catch {
-        const initial = createEmptyMockDb()
-        window.localStorage.setItem(MOCK_DB_KEY, JSON.stringify(initial))
-        return initial
-    }
-}
-
-function writeMockDb(db: MockDb) {
-    if (typeof window === 'undefined') return
-    window.localStorage.setItem(MOCK_DB_KEY, JSON.stringify(db))
-}
-
-function createMockToken(email: string) {
-    return `mock-${btoa(email.toLowerCase())}`
-}
-
-function createMockUser(email: string): AuthUser {
-    return {
-        email,
-        role: 'CUSTOMER',
-        token: createMockToken(email),
-        userId: Math.abs(
-            Array.from(email.toLowerCase()).reduce(
-                (accumulator, character) =>
-                    (accumulator * 31 + character.charCodeAt(0)) >>> 0,
-                7
-            )
-        ),
-    }
-}
-
-function isBackendUnavailableError(error: unknown) {
-    if (error instanceof Error) {
+function getErrorMessage(data: unknown, fallback: string) {
+    if (!data) return fallback
+    if (typeof data === 'string') return data || fallback
+    if (typeof data === 'object') {
+        const record = data as Record<string, unknown>
         return (
-            error.name === 'TypeError' ||
-            error.message.includes('Failed to fetch') ||
-            error.message.includes('NetworkError') ||
-            error.message.includes('CORS')
+            String(
+                record.errorMessage ??
+                    record.statusMsg ??
+                    record.message ??
+                    record.error ??
+                    fallback
+            ) || fallback
         )
     }
-
-    return false
+    return fallback
 }
 
-function getToken(): string | null {
-    if (typeof window === 'undefined') return null
-    return localStorage.getItem('testgen_token')
+// Extracts the human-readable message from auth endpoints that return { message: "..." }
+function extractMessage(data: unknown, fallback: string): string {
+    if (!data) return fallback
+    if (typeof data === 'string') return data || fallback
+    if (typeof data === 'object') {
+        const record = data as Record<string, unknown>
+        const msg = record.message ?? record.statusMsg ?? record.errorMessage
+        if (msg !== undefined && msg !== null) return String(msg) || fallback
+    }
+    return fallback
+}
+
+function normalizeTestCase(testCase: SavedTestCase): SavedTestCase {
+    return {
+        ...testCase,
+        type: testCase.type.toLowerCase() as SavedTestCase['type'],
+    }
+}
+
+function isNotFoundError(error: unknown) {
+    return error instanceof ApiRequestError && error.status === 404
+}
+
+async function readResponse(response: Response) {
+    if (response.status === 204) return undefined
+
+    const bodyText = await response.text()
+    if (!bodyText) return undefined
+
+    const contentType = response.headers.get('content-type') ?? ''
+    if (contentType.includes('application/json')) {
+        try {
+            return JSON.parse(bodyText)
+        } catch {
+            return bodyText
+        }
+    }
+
+    if (bodyText.trim().startsWith('{') || bodyText.trim().startsWith('[')) {
+        try {
+            return JSON.parse(bodyText)
+        } catch {
+            return bodyText
+        }
+    }
+
+    return bodyText
 }
 
 async function apiRequest<T>(
     endpoint: string,
-    options: RequestInit = {}
+    options: RequestOptions = {}
 ): Promise<T> {
-    const token = getToken()
-    const headers: HeadersInit = {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
+    const token = getStoredAuthToken()
+    const headers = new Headers(options.headers)
+
+    if (!headers.has('Accept')) headers.set('Accept', 'application/json')
+    if (options.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json')
+    }
+    if (token && !options.skipAuth) {
+        headers.set('Authorization', `Bearer ${token}`)
     }
 
     const response = await fetch(`${BASE_URL}${endpoint}`, {
         ...options,
         headers,
     })
-
-    const contentType = response.headers.get('content-type')
-    const isJson = contentType?.includes('application/json')
-    const data = isJson ? await response.json() : await response.text()
+    const data = await readResponse(response)
 
     if (!response.ok) {
-        const message =
-            typeof data === 'string'
-                ? data
-                : data?.errorMessage ||
-                  data?.statusMsg ||
-                  'An unexpected error occurred'
-        throw new Error(message)
+        if (response.status === 401 && !options.skipAuth) {
+            clearStoredAuthToken()
+        }
+
+        throw new ApiRequestError(
+            response.status === 401 && !options.skipAuth
+                ? 'Session expired. Please sign in again.'
+                : getErrorMessage(data, `HTTP ${response.status}`),
+            response.status
+        )
     }
 
     return data as T
 }
 
-async function apiRequestWithFallback<T>(
-    endpoint: string,
-    options: RequestInit = {},
-    fallback?: () => Promise<T>
-): Promise<T> {
-    try {
-        return await apiRequest<T>(endpoint, options)
-    } catch (error) {
-        if (fallback && isBackendUnavailableError(error)) {
-            return fallback()
+async function downloadRequest(endpoint: string, fallbackName: string) {
+    const token = getStoredAuthToken()
+    const headers = new Headers()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+
+    const response = await fetch(`${BASE_URL}${endpoint}`, { headers })
+    if (!response.ok) {
+        const data = await readResponse(response)
+        if (response.status === 401) {
+            clearStoredAuthToken()
         }
-
-        throw error
+        throw new ApiRequestError(
+            response.status === 401
+                ? 'Session expired. Please sign in again.'
+                : getErrorMessage(data, `HTTP ${response.status}`),
+            response.status
+        )
     }
-}
 
-function createGeneratedTestCases(requirementTitle: string): SavedTestCase[] {
-    return [
-        {
-            id: 1,
-            title: `Valid ${requirementTitle.toLowerCase()}`,
-            type: 'positive',
-            steps: [
-                'Open the relevant page',
-                `Perform the ${requirementTitle.toLowerCase()} action`,
-                'Submit the form',
-            ],
-            expected_result: 'The user flow completes successfully',
-        },
-        {
-            id: 2,
-            title: `Invalid ${requirementTitle.toLowerCase()}`,
-            type: 'negative',
-            steps: [
-                'Open the relevant page',
-                'Provide invalid data',
-                'Submit the form',
-            ],
-            expected_result: 'Validation feedback is displayed',
-        },
-        {
-            id: 3,
-            title: `${requirementTitle} boundary case`,
-            type: 'boundary',
-            steps: [
-                'Open the relevant page',
-                'Use minimum accepted values',
-                'Submit the form',
-            ],
-            expected_result: 'Boundary conditions are handled correctly',
-        },
-    ]
+    const blob = await response.blob()
+    const disposition = response.headers.get('content-disposition') ?? ''
+    const match = /filename="?([^";]+)"?/i.exec(disposition)
+    const filename = match?.[1] ?? fallbackName
+
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    URL.revokeObjectURL(url)
 }
 
 export const authApi = {
-    signUp: (body: { username: string; email: string; password: string }) =>
-        apiRequestWithFallback<string>(
-            '/testcasegenerator/auth/api/auth/signup',
-            {
-                method: 'POST',
-                body: JSON.stringify(body),
-            },
-            async () => {
-                const user = createMockUser(body.email)
-                if (typeof window !== 'undefined') {
-                    window.localStorage.setItem(
-                        'testgen_mock_last_signup',
-                        JSON.stringify({
-                            username: body.username,
-                            email: body.email,
-                        })
-                    )
-                }
-
-                return `Mock account created for ${user.email}`
-            }
+    signUp: (body: {
+        username: string
+        email: string
+        password: string
+        jobDescription: string
+    }) =>
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/signup', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            skipAuth: true,
+        }).then((data) =>
+            extractMessage(data, 'Account created successfully')
         ),
 
-    signIn: (body: { email: string; password: string }) =>
-        apiRequestWithFallback<AuthUser>(
-            '/testcasegenerator/auth/api/auth/signin',
+    signIn: (body: { email: string; password: string; rememberMe: boolean }) =>
+        apiRequest<AuthUser>('/testcasegenerator/auth/api/auth/signin', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            skipAuth: true,
+        }),
+
+    resendVerificationCode: (body: { email: string }) =>
+        apiRequest<unknown>(
+            '/testcasegenerator/auth/api/auth/resend-verification-code',
             {
                 method: 'POST',
                 body: JSON.stringify(body),
-            },
-            async () => createMockUser(body.email)
+                skipAuth: true,
+            }
+        ).then((data) =>
+            extractMessage(data, 'Verification code sent successfully')
+        ),
+
+    verifyEmail: (body: { email: string; code: string }) =>
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/verify-email', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            skipAuth: true,
+        }).then((data) =>
+            extractMessage(data, 'Email verified successfully')
+        ),
+
+    forgotPassword: (body: { email: string }) =>
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/forgot-password', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            skipAuth: true,
+        }).then((data) =>
+            extractMessage(data, 'Password reset code sent to your email')
+        ),
+
+    resetPassword: (body: {
+        email: string
+        code: string
+        newPassword: string
+    }) =>
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/reset-password', {
+            method: 'POST',
+            body: JSON.stringify(body),
+            skipAuth: true,
+        }).then((data) =>
+            extractMessage(data, 'Password reset successfully')
+        ),
+
+    getProfile: () =>
+        apiRequest<UserProfile>('/testcasegenerator/auth/api/auth/profile'),
+
+    updateProfile: (body: { username: string; jobDescription: string }) =>
+        apiRequest<UserProfile>('/testcasegenerator/auth/api/auth/profile', {
+            method: 'PUT',
+            body: JSON.stringify(body),
+        }),
+
+    changePassword: (body: { currentPassword: string; newPassword: string }) =>
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/change-password', {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+        }).then((data) =>
+            extractMessage(data, 'Password changed successfully')
+        ),
+
+    getDashboard: () =>
+        apiRequest<DashboardSummary>(
+            '/testcasegenerator/auth/api/auth/dashboard'
+        ),
+
+    exportDashboard: (format: Extract<ExportFormat, 'pdf' | 'word'>) =>
+        downloadRequest(
+            `/testcasegenerator/auth/api/auth/dashboard/export?format=${format}`,
+            `dashboard.${format === 'word' ? 'docx' : format}`
         ),
 
     logout: () =>
-        apiRequestWithFallback(
-            '/testcasegenerator/auth/logout',
-            {
-                method: 'POST',
-            },
-            async () => undefined
+        apiRequest<unknown>('/testcasegenerator/auth/api/auth/logout', {
+            method: 'POST',
+        }).then((data) =>
+            extractMessage(data, 'Signed out successfully')
         ),
 }
 
 export const projectsApi = {
     create: (body: { name: string; description: string }) =>
-        apiRequestWithFallback<Project>(
-            '/testcasegenerator/projects/api/create',
-            {
-                method: 'POST',
-                body: JSON.stringify(body),
-            },
-            async () => {
-                const db = readMockDb()
-                const project: Project = {
-                    id: db.nextProjectId,
-                    name: body.name,
-                    description: body.description,
-                    createdAt: new Date().toISOString(),
-                    lastModifiedAt: null,
-                }
-                db.projects.unshift(project)
-                db.nextProjectId += 1
-                writeMockDb(db)
-                return project
-            }
-        ),
+        apiRequest<StatusEnvelope>('/testcasegenerator/projects/api/create', {
+            method: 'POST',
+            body: JSON.stringify(body),
+        }),
 
     fetchAll: () =>
-        apiRequestWithFallback<Project[]>(
-            '/testcasegenerator/projects/api/fetch-all',
-            {},
-            async () => readMockDb().projects
-        ),
+        apiRequest<Project[]>('/testcasegenerator/projects/api/fetch-all'),
 
     fetchOne: (id: number) =>
-        apiRequestWithFallback<Project>(
-            `/testcasegenerator/projects/api/fetch/${id}`,
-            {},
-            async () => {
-                const project = readMockDb().projects.find(
-                    (item) => item.id === id
-                )
-                if (!project) throw new Error(`Project with id ${id} not found`)
-                return project
-            }
-        ),
+        apiRequest<Project>(`/testcasegenerator/projects/api/fetch/${id}`),
 
     search: (keyword: string) =>
-        apiRequestWithFallback<Project[]>(
-            `/testcasegenerator/projects/api/search?keyword=${encodeURIComponent(keyword)}`,
-            {},
-            async () => {
-                const normalized = keyword.toLowerCase()
-                return readMockDb().projects.filter(
-                    (project) =>
-                        project.name.toLowerCase().includes(normalized) ||
-                        project.description.toLowerCase().includes(normalized)
-                )
-            }
+        apiRequest<Project[]>(
+            `/testcasegenerator/projects/api/search?keyword=${encodeURIComponent(keyword)}`
         ),
 
     update: (id: number, body: { name: string; description: string }) =>
-        apiRequestWithFallback<Project>(
+        apiRequest<StatusEnvelope>(
             `/testcasegenerator/projects/api/update/${id}`,
             {
                 method: 'PUT',
                 body: JSON.stringify(body),
-            },
-            async () => {
-                const db = readMockDb()
-                const project = db.projects.find((item) => item.id === id)
-                if (!project) throw new Error(`Project with id ${id} not found`)
-
-                project.name = body.name
-                project.description = body.description
-                project.lastModifiedAt = new Date().toISOString()
-                writeMockDb(db)
-                return project
             }
         ),
 
     delete: (id: number) =>
-        apiRequestWithFallback(
+        apiRequest<StatusEnvelope>(
             `/testcasegenerator/projects/api/delete/${id}`,
             {
                 method: 'DELETE',
-            },
-            async () => {
-                const db = readMockDb()
-                db.projects = db.projects.filter((project) => project.id !== id)
-                db.requirements = db.requirements.filter(
-                    (requirement) => requirement.projectId !== id
-                )
-                Object.keys(db.testCasesByRequirementId).forEach((key) => {
-                    const requirementId = Number(key)
-                    if (
-                        db.requirements.every(
-                            (requirement) => requirement.id !== requirementId
-                        )
-                    ) {
-                        delete db.testCasesByRequirementId[requirementId]
-                    }
-                })
-                writeMockDb(db)
             }
         ),
 }
 
 export const requirementsApi = {
     create: (body: { title: string; userStory: string; projectId: number }) =>
-        apiRequestWithFallback<Requirement>(
+        apiRequest<StatusEnvelope>(
             '/testcasegenerator/requirements/api/create',
             {
                 method: 'POST',
                 body: JSON.stringify(body),
-            },
-            async () => {
-                const db = readMockDb()
-                const requirement: Requirement = {
-                    id: db.nextRequirementId,
-                    title: body.title,
-                    userStory: body.userStory,
-                    projectId: body.projectId,
-                    createdAt: new Date().toISOString(),
-                    lasModifiedAt: null,
-                }
-                db.requirements.unshift(requirement)
-                db.nextRequirementId += 1
-                writeMockDb(db)
-                return requirement
             }
         ),
 
     fetchAll: (projectId: number) =>
-        apiRequestWithFallback<Requirement[]>(
-            `/testcasegenerator/requirements/api/fetch-all?projectId=${projectId}`,
-            {},
-            async () =>
-                readMockDb().requirements.filter(
-                    (requirement) => requirement.projectId === projectId
-                )
+        apiRequest<Requirement[]>(
+            `/testcasegenerator/requirements/api/fetch-all?projectId=${projectId}`
         ),
 
     fetchOne: (id: number) =>
-        apiRequestWithFallback<Requirement>(
-            `/testcasegenerator/requirements/api/fetch/${id}`,
-            {},
-            async () => {
-                const requirement = readMockDb().requirements.find(
-                    (item) => item.id === id
-                )
-                if (!requirement)
-                    throw new Error(`Requirement with id ${id} not found`)
-                return requirement
-            }
+        apiRequest<Requirement>(
+            `/testcasegenerator/requirements/api/fetch/${id}`
         ),
 
     update: (
         id: number,
         body: { title: string; userStory: string; projectId: number }
     ) =>
-        apiRequestWithFallback<Requirement>(
+        apiRequest<StatusEnvelope>(
             `/testcasegenerator/requirements/api/update/${id}`,
             {
                 method: 'PUT',
                 body: JSON.stringify(body),
-            },
-            async () => {
-                const db = readMockDb()
-                const requirement = db.requirements.find(
-                    (item) => item.id === id
-                )
-                if (!requirement)
-                    throw new Error(`Requirement with id ${id} not found`)
-
-                requirement.title = body.title
-                requirement.userStory = body.userStory
-                requirement.projectId = body.projectId
-                requirement.lasModifiedAt = new Date().toISOString()
-                writeMockDb(db)
-                return requirement
             }
         ),
 
     delete: (id: number) =>
-        apiRequestWithFallback(
+        apiRequest<StatusEnvelope>(
             `/testcasegenerator/requirements/api/delete/${id}`,
             {
                 method: 'DELETE',
-            },
-            async () => {
-                const db = readMockDb()
-                db.requirements = db.requirements.filter(
-                    (requirement) => requirement.id !== id
-                )
-                delete db.testCasesByRequirementId[id]
-                writeMockDb(db)
             }
         ),
 
     generateTestCases: (requirementId: number) =>
-        apiRequestWithFallback<{ testCases: GeneratedTestCase[] }>(
+        apiRequest<{ testCases: SavedTestCase[] }>(
             `/testcasegenerator/requirements/api/${requirementId}/generate-testcases`,
-            { method: 'POST' },
-            async () => {
-                const db = readMockDb()
-                const requirement = db.requirements.find(
-                    (item) => item.id === requirementId
-                )
-
-                const testCases = createGeneratedTestCases(
-                    requirement?.title ?? 'test case'
-                )
-
-                db.testCasesByRequirementId[requirementId] = testCases
-                db.nextTestCaseId = Math.max(
-                    db.nextTestCaseId,
-                    ...testCases.map((testCase) => testCase.id + 1)
-                )
-                writeMockDb(db)
-
-                return { testCases }
-            }
-        ),
+            { method: 'POST' }
+        ).then((data) => ({
+            testCases: data.testCases.map(normalizeTestCase),
+        })),
 
     fetchTestCases: (requirementId: number) =>
-        apiRequestWithFallback<SavedTestCase[]>(
-            `/testcasegenerator/requirements/api/${requirementId}/testcases`,
-            {},
-            async () =>
-                readMockDb().testCasesByRequirementId[requirementId] ?? []
-        ),
+        apiRequest<SavedTestCase[]>(
+            `/testcasegenerator/requirements/api/${requirementId}/testcases`
+        )
+            .then((data) => data.map(normalizeTestCase))
+            .catch((error: unknown) => {
+                if (isNotFoundError(error)) return []
+                throw error
+            }),
+
+    fetchProjectTestCases: (projectId: number) =>
+        apiRequest<SavedTestCase[]>(
+            `/testcasegenerator/requirements/api/project/${projectId}/testcases`
+        )
+            .then((data) => data.map(normalizeTestCase))
+            .catch((error: unknown) => {
+                if (isNotFoundError(error)) return []
+                throw error
+            }),
 
     deleteTestCases: (requirementId: number) =>
-        apiRequestWithFallback(
+        apiRequest<StatusEnvelope>(
             `/testcasegenerator/requirements/api/${requirementId}/testcases`,
-            { method: 'DELETE' },
-            async () => {
-                const db = readMockDb()
-                delete db.testCasesByRequirementId[requirementId]
-                writeMockDb(db)
-            }
+            { method: 'DELETE' }
+        ),
+}
+
+export const testCasesApi = {
+    createBatch: (body: {
+        userId: number
+        projectId: number
+        requirementId: number
+        testcases: Omit<SavedTestCase, 'id'>[]
+    }) =>
+        apiRequest<StatusEnvelope>('/testcasegenerator/testcases/api/create', {
+            method: 'POST',
+            body: JSON.stringify({
+                ...body,
+                testcases: body.testcases.map((testCase) => ({
+                    ...testCase,
+                    type: testCase.type.toUpperCase(),
+                })),
+            }),
+        }),
+
+    fetchByRequirement: (requirementId: number) =>
+        apiRequest<SavedTestCase[]>(
+            `/testcasegenerator/testcases/api/requirements/${requirementId}`
+        )
+            .then((data) => data.map(normalizeTestCase))
+            .catch((error: unknown) => {
+                if (isNotFoundError(error)) return []
+                throw error
+            }),
+
+    fetchByProject: (projectId: number) =>
+        apiRequest<SavedTestCase[]>(
+            `/testcasegenerator/testcases/api/projects/${projectId}`
+        )
+            .then((data) => data.map(normalizeTestCase))
+            .catch((error: unknown) => {
+                if (isNotFoundError(error)) return []
+                throw error
+            }),
+
+    fetchOne: (testcaseId: number) =>
+        apiRequest<SavedTestCase>(
+            `/testcasegenerator/testcases/api/${testcaseId}`
+        ).then(normalizeTestCase),
+
+    exportTestcase: (testcaseId: number, format: ExportFormat) =>
+        downloadRequest(
+            `/testcasegenerator/testcases/api/${testcaseId}/export?format=${format}`,
+            `testcase-${testcaseId}.${format === 'word' ? 'docx' : format}`
+        ),
+
+    exportRequirement: (requirementId: number, format: ExportFormat) =>
+        downloadRequest(
+            `/testcasegenerator/testcases/api/requirements/${requirementId}/export?format=${format}`,
+            `requirement-${requirementId}.${format === 'word' ? 'docx' : format}`
+        ),
+
+    exportProject: (projectId: number, format: ExportFormat) =>
+        downloadRequest(
+            `/testcasegenerator/testcases/api/projects/${projectId}/export?format=${format}`,
+            `project-${projectId}.${format === 'word' ? 'docx' : format}`
+        ),
+
+    delete: (testcaseId: number) =>
+        apiRequest<StatusEnvelope>(
+            `/testcasegenerator/testcases/api/${testcaseId}`,
+            { method: 'DELETE' }
+        ),
+
+    deleteByRequirement: (requirementId: number) =>
+        apiRequest<StatusEnvelope>(
+            `/testcasegenerator/testcases/api/requirements/${requirementId}`,
+            { method: 'DELETE' }
         ),
 }

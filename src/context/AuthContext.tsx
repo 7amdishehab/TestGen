@@ -6,6 +6,7 @@ import type { AuthUser } from '../types'
 import { ROUTES } from '../constants/routes'
 import { AuthContext } from './authCore'
 import { authApi } from '../lib/apiClient'
+import { clearStoredAuthToken, setStoredAuthToken } from '../services/storage'
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<AuthUser | null>(() => {
@@ -22,8 +23,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const login = useCallback((userData: AuthUser) => {
         localStorage.setItem('testgen_user', JSON.stringify(userData))
-        localStorage.setItem('testgen_token', userData.token)
-        document.cookie = `testgen_token=${userData.token}; path=/; SameSite=Lax`
+        setStoredAuthToken(userData.token)
         setUser(userData)
     }, [])
 
@@ -32,9 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             await authApi.logout()
         } finally {
             localStorage.removeItem('testgen_user')
-            localStorage.removeItem('testgen_token')
-            document.cookie =
-                'testgen_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+            clearStoredAuthToken()
             setUser(null)
             navigate(ROUTES.signIn)
         }

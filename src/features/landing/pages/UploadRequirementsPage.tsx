@@ -1,21 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { InlineField } from '../components/InlineField'
 import { PromptTextarea } from '../components/PromptTextarea'
-import { UploadTile } from '../components/UploadTile'
 import { ROUTES } from '../../../constants/routes'
-import { FaFileExcel, FaFilePdf } from 'react-icons/fa'
-import { FaRegFileWord } from 'react-icons/fa6'
 import { CiCircleAlert } from 'react-icons/ci'
 import { BsStars } from 'react-icons/bs'
-import { LuClipboardList, LuPencil, LuTrash2 } from 'react-icons/lu'
+import { LuClipboardList, LuPencil, LuTrash2, LuX } from 'react-icons/lu'
 import { PageHeader } from '../../app/shared/components/PageHeader'
 import { AppCard } from '../../app/shared/components/AppCard'
 import { AppBadge } from '../../app/shared/components/AppBadge'
 import { IconButton } from '../../app/shared/components/IconButton'
 import { Toast } from '../../../components/ui/Toast'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { projectsApi, requirementsApi } from '../../../lib/apiClient'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import type { Project, Requirement, SavedTestCase } from '../../../types'
@@ -26,9 +24,19 @@ type RequirementForm = {
     userStory: string
 }
 
+type RequirementFormTouched = {
+    title: boolean
+    userStory: boolean
+}
+
 const emptyForm: RequirementForm = {
     title: '',
     userStory: '',
+}
+
+const emptyTouched: RequirementFormTouched = {
+    title: false,
+    userStory: false,
 }
 
 function getErrorMessage(err: unknown) {
@@ -43,8 +51,13 @@ function testCaseVariant(type: SavedTestCase['type']) {
 
 export function UploadRequirementsPage() {
     const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
     const projectId = Number(searchParams.get('projectId'))
     const [project, setProject] = useState<Project | null>(null)
+    const [projectsList, setProjectsList] = useState<Project[] | null>(null)
+    const [selectedProjectForOpen, setSelectedProjectForOpen] = useState<
+        number | null
+    >(null)
     const [requirements, setRequirements] = useState<Requirement[]>([])
     const [selectedRequirementId, setSelectedRequirementId] = useState<
         number | null
@@ -61,11 +74,44 @@ export function UploadRequirementsPage() {
         variant: 'success' | 'error'
         message: string
     } | null>(null)
-    const fileInputRef = useRef<HTMLInputElement | null>(null)
+    const [confirmDeleteReq, setConfirmDeleteReq] =
+        useState<Requirement | null>(null)
+    const [confirmClearCases, setConfirmClearCases] = useState(false)
+    const [hasSubmitted, setHasSubmitted] = useState(false)
+    const [touchedFields, setTouchedFields] =
+        useState<RequirementFormTouched>(emptyTouched)
+
+    const showToast = (variant: 'success' | 'error', message: string) => {
+        setToast({ variant, message })
+        window.setTimeout(() => setToast(null), 4500)
+    }
 
     const selectedRequirement = requirements.find(
         (requirement) => requirement.id === selectedRequirementId
     )
+
+    const titleError = useMemo(() => {
+        if (!projectId) return null
+        if (!form.title.trim()) return 'Requirement title is required'
+        if (form.title.trim().length < 5)
+            return 'Requirement title must be at least 5 characters'
+        if (form.title.trim().length > 100)
+            return 'Requirement title cannot exceed 100 characters'
+        return null
+    }, [form.title, projectId])
+
+    const userStoryError = useMemo(() => {
+        if (!projectId) return null
+        if (!form.userStory.trim()) return 'Requirement user story is required'
+        if (form.userStory.trim().length < 30)
+            return 'Requirement prompt must be at least 30 characters'
+        if (form.userStory.trim().length > 500)
+            return 'Requirement prompt cannot exceed 500 characters'
+        return null
+    }, [form.userStory, projectId])
+
+    const showTitleError = hasSubmitted || touchedFields.title
+    const showUserStoryError = hasSubmitted || touchedFields.userStory
 
     const loadTestCases = useCallback(async (requirementId: number) => {
         try {
@@ -110,6 +156,23 @@ export function UploadRequirementsPage() {
     }, [loadProject])
 
     useEffect(() => {
+        // Load available projects for the quick selector and header switcher
+        async function loadProjectsList() {
+            try {
+                const list = await projectsApi.fetchAll()
+                setProjectsList(list)
+                if (!projectId) {
+                    setSelectedProjectForOpen(list[0]?.id ?? null)
+                }
+            } catch {
+                // ignore here; user can go to Projects page instead
+            }
+        }
+
+        void loadProjectsList()
+    }, [projectId])
+
+    useEffect(() => {
         if (selectedRequirementId) {
             void loadTestCases(selectedRequirementId)
         } else {
@@ -119,18 +182,8 @@ export function UploadRequirementsPage() {
 
     const formError = useMemo(() => {
         if (!projectId) return 'Open this page from a project first'
-        if (!form.title.trim()) return 'Requirement title is required'
-        if (form.title.trim().length < 3)
-            return 'Requirement title must be at least 3 characters'
-        if (!form.userStory.trim()) return 'Requirement user story is required'
-        if (form.userStory.trim().length < 10)
-            return 'Requirement user story must be at least 10 characters'
-        return null
-    }, [form.title, form.userStory, projectId])
-
-    function handlePickFile() {
-        fileInputRef.current?.click()
-    }
+        return titleError ?? userStoryError
+    }, [projectId, titleError, userStoryError])
 
     async function refreshRequirements(nextSelectedId?: number) {
         const data = await requirementsApi.fetchAll(projectId)
@@ -144,6 +197,7 @@ export function UploadRequirementsPage() {
         event: React.FormEvent<HTMLFormElement>
     ) {
         event.preventDefault()
+        setHasSubmitted(true)
         if (formError) {
             setError(formError)
             return
@@ -160,31 +214,27 @@ export function UploadRequirementsPage() {
             if (editingRequirement) {
                 await requirementsApi.update(editingRequirement.id, payload)
                 await refreshRequirements(editingRequirement.id)
-                setToast({
-                    variant: 'success',
-                    message: 'Requirement updated successfully',
-                })
+                showToast('success', 'Requirement updated successfully')
             } else {
                 await requirementsApi.create(payload)
                 await refreshRequirements()
-                setToast({
-                    variant: 'success',
-                    message: 'Requirement created successfully',
-                })
+                showToast('success', 'Requirement created successfully')
             }
             setForm(emptyForm)
             setEditingRequirement(null)
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         } finally {
             setIsSaving(false)
         }
     }
 
-    async function handleDeleteRequirement(requirement: Requirement) {
-        if (!window.confirm(`Delete "${requirement.title}"?`)) return
+    async function handleDeleteRequirement() {
+        if (!confirmDeleteReq) return
+        const requirement = confirmDeleteReq
+        setConfirmDeleteReq(null)
 
         setError(null)
         try {
@@ -196,14 +246,11 @@ export function UploadRequirementsPage() {
             const nextSelected = nextRequirements[0]?.id ?? null
             setSelectedRequirementId(nextSelected)
             setTestCases([])
-            setToast({
-                variant: 'success',
-                message: 'Requirement deleted successfully',
-            })
+            showToast('success', 'Requirement deleted successfully')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         }
     }
 
@@ -213,6 +260,9 @@ export function UploadRequirementsPage() {
             title: requirement.title,
             userStory: requirement.userStory,
         })
+        setTouchedFields(emptyTouched)
+        setHasSubmitted(false)
+        setError(null)
     }
 
     async function handleGenerate() {
@@ -227,23 +277,15 @@ export function UploadRequirementsPage() {
             const data = await requirementsApi.generateTestCases(
                 selectedRequirementId
             )
-            setTestCases(
-                data.testCases.map((testCase, index) => ({
-                    ...testCase,
-                    id: index,
-                }))
-            )
-            setToast({
-                variant: 'success',
-                message: 'Test cases generated successfully',
-            })
+            setTestCases(data.testCases)
+            showToast('success', 'Test cases generated successfully')
         } catch (err) {
             const message = getErrorMessage(err)
             const displayMessage = message.includes('429')
                 ? 'Rate limit reached. Please wait a moment before generating again.'
                 : message
             setError(displayMessage)
-            setToast({ variant: 'error', message: displayMessage })
+            showToast('error', displayMessage)
         } finally {
             setIsGenerating(false)
         }
@@ -251,21 +293,17 @@ export function UploadRequirementsPage() {
 
     async function handleClearTestCases() {
         if (!selectedRequirementId) return
-        if (!window.confirm('Delete all test cases for this requirement?'))
-            return
 
         setError(null)
+        setConfirmClearCases(false)
         try {
             await requirementsApi.deleteTestCases(selectedRequirementId)
             setTestCases([])
-            setToast({
-                variant: 'success',
-                message: 'Test cases cleared successfully',
-            })
+            showToast('success', 'Test cases cleared successfully')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
-            setToast({ variant: 'error', message })
+            showToast('error', message)
         }
     }
 
@@ -275,26 +313,79 @@ export function UploadRequirementsPage() {
                 <PageHeader
                     title="Requirements & Test Cases"
                     subtitle="Select a project first to manage its requirements and generated test cases."
-                    right={
-                        <Badge className="text-xs">
-                            PROJECT REQUIRED
-                        </Badge>
-                    }
+                    right={<Badge className="text-xs">PROJECT REQUIRED</Badge>}
                 />
 
                 <AppCard>
-                    <EmptyState
-                        icon={
-                            <LuClipboardList size={18} aria-hidden="true" />
-                        }
-                        title="No project selected"
-                        description="Open the Projects page and choose a project to manage its requirements."
-                        action={
-                            <Button as="link" to={ROUTES.projects} size="sm">
-                                Go to Projects
-                            </Button>
-                        }
-                    />
+                    <div className="flex flex-col gap-4">
+                        <EmptyState
+                            icon={
+                                <LuClipboardList size={18} aria-hidden="true" />
+                            }
+                            title="No project selected"
+                            description="Select a project below or open the Projects page to choose one."
+                            action={
+                                <Button
+                                    as="link"
+                                    to={ROUTES.projects}
+                                    size="sm"
+                                >
+                                    Go to Projects
+                                </Button>
+                            }
+                        />
+
+                        {projectsList && projectsList.length > 0 ? (
+                            <div className="mt-2 flex flex-col gap-2">
+                                <span className="text-[11px] text-(--landing-subtle)">
+                                    Quick open
+                                </span>
+                                <div className="flex items-center gap-3">
+                                    <div className="relative flex-1">
+                                        <select
+                                            aria-label="Select project"
+                                            className="w-full appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) px-3 py-2.5 pr-8 text-sm text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
+                                            value={selectedProjectForOpen ?? ''}
+                                            onChange={(e) =>
+                                                setSelectedProjectForOpen(
+                                                    Number(e.target.value)
+                                                )
+                                            }
+                                        >
+                                            {projectsList.map((p) => (
+                                                <option key={p.id} value={p.id}>
+                                                    {p.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <svg
+                                            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(--landing-subtle)"
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            aria-hidden="true"
+                                        >
+                                            <polyline points="6 9 12 15 18 9" />
+                                        </svg>
+                                    </div>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            if (!selectedProjectForOpen) return
+                                            navigate(
+                                                `${ROUTES.uploadRequirements}?projectId=${selectedProjectForOpen}`
+                                            )
+                                        }}
+                                    >
+                                        Open
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
                 </AppCard>
             </div>
         )
@@ -310,12 +401,68 @@ export function UploadRequirementsPage() {
                           'Manage requirements and generate comprehensive test cases.'
                         : 'Manage requirements and generate comprehensive test cases.'
                 }
-                right={<Badge className="text-xs">AI POWERED SESSION</Badge>}
+                right={
+                    projectsList && projectsList.length > 1 ? (
+                        <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <select
+                                    aria-label="Switch project"
+                                    className="appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) py-2 pl-3 pr-8 text-xs text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
+                                    value={projectId}
+                                    onChange={(e) => {
+                                        const id = Number(e.target.value)
+                                        if (id) navigate(`${ROUTES.uploadRequirements}?projectId=${id}`)
+                                    }}
+                                >
+                                    {projectsList.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <svg
+                                    className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-(--landing-subtle)"
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    aria-hidden="true"
+                                >
+                                    <polyline points="6 9 12 15 18 9" />
+                                </svg>
+                            </div>
+                        </div>
+                    ) : (
+                        <Badge className="text-xs">AI POWERED SESSION</Badge>
+                    )
+                }
             />
 
             {toast ? (
                 <Toast variant={toast.variant}>{toast.message}</Toast>
             ) : null}
+
+            <ConfirmDialog
+                open={confirmDeleteReq !== null}
+                title={`Delete "${confirmDeleteReq?.title ?? ''}"?`}
+                description="This requirement and all its generated test cases will be permanently deleted."
+                confirmLabel="Delete"
+                cancelLabel="Cancel"
+                onConfirm={() => void handleDeleteRequirement()}
+                onCancel={() => setConfirmDeleteReq(null)}
+            />
+
+            <ConfirmDialog
+                open={confirmClearCases}
+                title="Clear all test cases?"
+                description="All generated test cases for this requirement will be permanently deleted. You can regenerate them at any time."
+                confirmLabel="Clear Cases"
+                cancelLabel="Keep Them"
+                onConfirm={() => void handleClearTestCases()}
+                onCancel={() => setConfirmClearCases(false)}
+            />
 
             <div className="w-full">
                 <AppCard className="p-6 sm:p-7">
@@ -333,6 +480,17 @@ export function UploadRequirementsPage() {
                                     title: event.target.value,
                                 }))
                             }
+                            onBlur={() =>
+                                setTouchedFields((current) => ({
+                                    ...current,
+                                    title: true,
+                                }))
+                            }
+                            error={
+                                showTitleError
+                                    ? (titleError ?? undefined)
+                                    : undefined
+                            }
                         />
 
                         <PromptTextarea
@@ -345,66 +503,20 @@ export function UploadRequirementsPage() {
                                     userStory: value,
                                 }))
                             }
+                            onBlur={() =>
+                                setTouchedFields((current) => ({
+                                    ...current,
+                                    userStory: true,
+                                }))
+                            }
                             placeholder="Paste user stories, acceptance criteria, or PRD content here..."
                             helperText="Example: As a user, I want to be able to reset my password so that I can regain access to my account if I forget it."
+                            error={
+                                showUserStoryError
+                                    ? (userStoryError ?? undefined)
+                                    : undefined
+                            }
                         />
-
-                        <div className="border-t border-(--landing-secondary-border) pt-6">
-                            <p className="text-[11px] tracking-widest text-(--landing-muted)">
-                                OR IMPORT SOURCE FILES
-                            </p>
-                            <p className="mt-2 text-xs text-(--landing-subtle)">
-                                File import is ready in the UI and will be
-                                enabled when the import endpoint is available.
-                            </p>
-
-                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <UploadTile
-                                    icon={
-                                        <FaFilePdf size={18} color="#F87171" />
-                                    }
-                                    label="Upload PDF"
-                                    bgColor="bg-[#F87171]/10"
-                                    onClick={handlePickFile}
-                                    disabled
-                                    title="Requirement import endpoint is not available yet"
-                                />
-                                <UploadTile
-                                    icon={
-                                        <FaRegFileWord
-                                            size={18}
-                                            color="#3B82F6"
-                                        />
-                                    }
-                                    label="Upload Word"
-                                    bgColor="bg-[#3B82F6]/10"
-                                    onClick={handlePickFile}
-                                    disabled
-                                    title="Requirement import endpoint is not available yet"
-                                />
-                                <UploadTile
-                                    icon={
-                                        <FaFileExcel
-                                            size={18}
-                                            color="#10B981"
-                                        />
-                                    }
-                                    label="Upload Excel"
-                                    bgColor="bg-[#10B981]/10"
-                                    onClick={handlePickFile}
-                                    disabled
-                                    title="Requirement import endpoint is not available yet"
-                                />
-                            </div>
-
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                className="hidden"
-                                aria-hidden="true"
-                                tabIndex={-1}
-                            />
-                        </div>
 
                         {error ? (
                             <p className="text-xs text-red-300">{error}</p>
@@ -479,7 +591,7 @@ export function UploadRequirementsPage() {
                             </h2>
                             {isLoading ? (
                                 <div className="grid grid-cols-1 gap-3">
-                                    <div className="rounded-[12px] border border-(--landing-border) p-4">
+                                    <div className="rounded-xl border border-(--landing-border) p-4">
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="w-2/3">
                                                 <Skeleton className="h-4 w-3/4" />
@@ -488,11 +600,11 @@ export function UploadRequirementsPage() {
                                                 </div>
                                             </div>
                                             <div className="flex gap-2">
-                                                <Skeleton className="h-8 w-8 rounded-[6px]" />
+                                                <Skeleton className="h-8 w-8 rounded-md" />
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="rounded-[12px] border border-(--landing-border) p-4">
+                                    <div className="rounded-xl border border-(--landing-border) p-4">
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="w-2/3">
                                                 <Skeleton className="h-4 w-3/4" />
@@ -501,7 +613,7 @@ export function UploadRequirementsPage() {
                                                 </div>
                                             </div>
                                             <div className="flex gap-2">
-                                                <Skeleton className="h-8 w-8 rounded-[6px]" />
+                                                <Skeleton className="h-8 w-8 rounded-md" />
                                             </div>
                                         </div>
                                     </div>
@@ -522,17 +634,20 @@ export function UploadRequirementsPage() {
                                     {requirements.map((requirement) => (
                                         <div
                                             key={requirement.id}
-                                            className="rounded-[12px] border border-(--landing-border) bg-(--landing-background)/20 p-4"
+                                            className={`rounded-xl border p-4 transition-colors ${
+                                                selectedRequirementId === requirement.id
+                                                    ? 'border-(--landing-primary)/50 bg-(--landing-primary)/5'
+                                                    : 'border-(--landing-border) bg-(--landing-background)/20'
+                                            }`}
                                         >
                                             <div className="flex items-start justify-between gap-4">
                                                 <button
                                                     type="button"
                                                     className="min-w-0 text-left"
-                                                    onClick={() =>
-                                                        setSelectedRequirementId(
-                                                            requirement.id
-                                                        )
-                                                    }
+                                                    onClick={() => {
+                                                        setSelectedRequirementId(requirement.id)
+                                                        handleEditRequirement(requirement)
+                                                    }}
                                                 >
                                                     <h3 className="text-sm font-semibold text-(--landing-text)">
                                                         {requirement.title}
@@ -563,7 +678,7 @@ export function UploadRequirementsPage() {
                                                         }
                                                         aria-label="Delete requirement"
                                                         onClick={() =>
-                                                            void handleDeleteRequirement(
+                                                            setConfirmDeleteReq(
                                                                 requirement
                                                             )
                                                         }
@@ -572,8 +687,9 @@ export function UploadRequirementsPage() {
                                             </div>
                                             {selectedRequirementId ===
                                             requirement.id ? (
-                                                <div className="mt-3 text-[11px] font-semibold text-(--landing-primary)">
-                                                    Selected
+                                                <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-(--landing-primary)">
+                                                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-(--landing-primary)" />
+                                                    Selected · Form populated above
                                                 </div>
                                             ) : null}
                                         </div>
@@ -592,12 +708,11 @@ export function UploadRequirementsPage() {
                                 {testCases.length > 0 ? (
                                     <button
                                         type="button"
-                                        className="text-xs text-(--landing-subtle) hover:text-(--landing-text)"
-                                        onClick={() =>
-                                            void handleClearTestCases()
-                                        }
+                                        className="inline-flex items-center gap-1 text-xs text-(--landing-subtle) hover:text-red-300 transition-colors"
+                                        onClick={() => setConfirmClearCases(true)}
                                     >
-                                        Clear
+                                        <LuX size={12} />
+                                        Clear all
                                     </button>
                                 ) : null}
                             </div>
@@ -615,13 +730,13 @@ export function UploadRequirementsPage() {
                                 />
                             ) : isLoading ? (
                                 <div className="grid grid-cols-1 gap-3">
-                                    <div className="rounded-[12px] border border-(--landing-border) p-4">
+                                    <div className="rounded-xl border border-(--landing-border) p-4">
                                         <Skeleton className="h-4 w-1/2" />
                                         <div className="mt-3 h-3 w-full">
                                             <Skeleton className="h-3 w-full" />
                                         </div>
                                     </div>
-                                    <div className="rounded-[12px] border border-(--landing-border) p-4">
+                                    <div className="rounded-xl border border-(--landing-border) p-4">
                                         <Skeleton className="h-4 w-1/2" />
                                         <div className="mt-3 h-3 w-full">
                                             <Skeleton className="h-3 w-full" />
@@ -644,7 +759,7 @@ export function UploadRequirementsPage() {
                                     {testCases.map((testCase) => (
                                         <div
                                             key={testCase.id}
-                                            className="rounded-[12px] border border-(--landing-border) bg-(--landing-background)/20 p-4"
+                                            className="rounded-xl border border-(--landing-border) bg-(--landing-background)/20 p-4"
                                         >
                                             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                                 <h3 className="text-sm font-semibold text-(--landing-text)">
@@ -665,9 +780,15 @@ export function UploadRequirementsPage() {
                                                 </AppBadge>
                                             </div>
                                             <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-(--landing-muted)">
-                                                {testCase.steps.map((step) => (
-                                                    <li key={step}>{step}</li>
-                                                ))}
+                                                {testCase.steps.map(
+                                                    (step, stepIndex) => (
+                                                        <li
+                                                            key={`${testCase.id}-${stepIndex}`}
+                                                        >
+                                                            {step}
+                                                        </li>
+                                                    )
+                                                )}
                                             </ol>
                                             <p className="mt-4 text-xs leading-relaxed text-(--landing-text)">
                                                 {testCase.expected_result}
@@ -692,7 +813,7 @@ export function UploadRequirementsPage() {
                         href={ROUTES.export}
                         className="hover:text-(--landing-text)"
                     >
-                        Import Guidelines →
+                        Export Center →
                     </a>
                 </div>
             </div>

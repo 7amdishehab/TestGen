@@ -3,6 +3,7 @@ export const ROUTES = {
     signUp: '/sign-up',
     forgotPassword: '/forgot-password',
     resetPassword: '/reset-password',
+    verifyEmail: '/verify-email',
 
     home: '/',
     dashboard: '/dashboard',

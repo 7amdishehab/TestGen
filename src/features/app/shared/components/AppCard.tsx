@@ -10,7 +10,7 @@ export function AppCard({ children, className }: AppCardProps) {
     return (
         <section
             className={cn(
-                'rounded-[16px] border border-(--landing-border) bg-(--landing-card) p-6',
+                'rounded-[16px] border border-[#232c3d] bg-(--landing-card) p-6',
                 className
             )}
         >

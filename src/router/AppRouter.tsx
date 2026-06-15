@@ -8,6 +8,7 @@ import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
 import { SignInPage } from '../pages/auth/SignInPage'
 import { SignUpPage } from '../pages/auth/SignUpPage'
+import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { DashboardPage } from '../pages/app/DashboardPage'
 import { ExportPage } from '../pages/app/ExportPage'
 import { HomePage } from '../pages/app/HomePage'
@@ -23,6 +24,10 @@ export function AppRouter() {
             <Route element={<AuthLayout />}>
                 <Route path={ROUTES.signIn} element={<SignInPage />} />
                 <Route path={ROUTES.signUp} element={<SignUpPage />} />
+                <Route
+                    path={ROUTES.verifyEmail}
+                    element={<VerifyEmailPage />}
+                />
                 <Route
                     path={ROUTES.forgotPassword}
                     element={<ForgotPasswordPage />}

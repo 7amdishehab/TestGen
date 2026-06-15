@@ -94,33 +94,32 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             </nav>
 
             <div className="mt-auto">
-                <div className="rounded-[16px] border border-(--landing-border) bg-(--landing-card) p-4">
+                <div className="rounded-[16px] border border-[#2d3547] bg-(--landing-card) p-4">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                            {/* <div
-                                className="h-10 w-10 shrink-0 rounded-full border border-(--landing-border) bg-(--landing-background)/30"
-                                aria-hidden="true"
-                            /> */}
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#2d3547] bg-(--landing-background)/40 text-sm font-bold text-(--landing-primary) uppercase">
+                                {(user?.username ?? user?.email ?? 'T').slice(0, 1)}
+                            </div>
 
                             <div className="min-w-0">
                                 <div className="truncate text-sm font-semibold text-(--landing-text)">
-                                    {user?.email ?? 'TestGen User'}
+                                    {user?.username ?? user?.email ?? 'TestGen User'}
                                 </div>
-                                <div className="text-xs text-(--landing-subtle)">
-                                    {user?.role ?? 'Customer'}
+                                <div className="truncate text-xs text-(--landing-subtle)">
+                                    {user?.email ?? user?.role ?? 'Customer'}
                                 </div>
                             </div>
                         </div>
 
                         <button
                             type="button"
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-(--landing-border) bg-(--landing-background)/20 text-(--landing-muted) transition-colors hover:bg-(--landing-background)/40 hover:text-(--landing-text)"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#2d3547] bg-(--landing-background)/20 text-(--landing-muted) transition-colors hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
                             aria-label="Sign out"
                             title="Sign out"
                             disabled={isLoggingOut}
                             onClick={() => void handleLogout()}
                         >
-                            <LuLogOut size={18} aria-hidden="true" />
+                            <LuLogOut size={16} aria-hidden="true" />
                         </button>
                     </div>
                 </div>

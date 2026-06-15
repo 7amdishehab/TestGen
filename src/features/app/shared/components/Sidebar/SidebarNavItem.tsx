@@ -21,17 +21,36 @@ export function SidebarNavItem({
             onClick={onNavigate}
             className={({ isActive }) =>
                 cn(
-                    'flex items-center gap-3 rounded-[10px] px-3 py-2 text-sm text-(--landing-muted) transition-colors',
+                    'group relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm transition-all duration-150',
                     isActive
-                        ? 'bg-(--landing-card) text-(--landing-text)'
-                        : 'hover:text-(--landing-text)'
+                        ? 'bg-(--landing-primary)/10 text-(--landing-text) font-semibold'
+                        : 'text-(--landing-muted) hover:bg-(--landing-card) hover:text-(--landing-text) font-medium'
                 )
             }
         >
-            <span className="text-(--landing-subtle)" aria-hidden="true">
-                {icon}
-            </span>
-            <span className="font-medium">{label}</span>
+            {({ isActive }) => (
+                <>
+                    {/* Active indicator bar */}
+                    {isActive ? (
+                        <span
+                            className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-(--landing-primary)"
+                            aria-hidden="true"
+                        />
+                    ) : null}
+                    <span
+                        className={cn(
+                            'transition-colors',
+                            isActive
+                                ? 'text-(--landing-primary)'
+                                : 'text-(--landing-subtle) group-hover:text-(--landing-muted)'
+                        )}
+                        aria-hidden="true"
+                    >
+                        {icon}
+                    </span>
+                    <span>{label}</span>
+                </>
+            )}
         </NavLink>
     )
 }
