@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     LuClipboardList,
     LuPencil,
@@ -37,18 +37,19 @@ function getErrorMessage(err: unknown) {
 
 export function ProjectsPage() {
     const navigate = useNavigate()
+    const nameInputRef = useRef<HTMLInputElement>(null)
     const [projects, setProjects] = useState<Project[]>([])
     const [search, setSearch] = useState('')
     const [form, setForm] = useState<ProjectForm>(emptyForm)
     const [editingProject, setEditingProject] = useState<Project | null>(null)
     const [isLoading, setIsLoading] = useState(false)
     const [isSaving, setIsSaving] = useState(false)
-    const [error, setError] = useState<string | null>(null)
     const [toast, setToast] = useState<{
         variant: 'success' | 'error'
         message: string
     } | null>(null)
     const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
+    const [submitted, setSubmitted] = useState(false)
 
     const showToast = (variant: 'success' | 'error', message: string) => {
         setToast({ variant, message })
@@ -57,14 +58,11 @@ export function ProjectsPage() {
 
     const fetchProjects = useCallback(async () => {
         setIsLoading(true)
-        setError(null)
         try {
             const data = await projectsApi.fetchAll()
             setProjects(data)
         } catch (err) {
-            const message = getErrorMessage(err)
-            setError(message)
-            showToast('error', message)
+            showToast('error', getErrorMessage(err))
         } finally {
             setIsLoading(false)
         }
@@ -83,14 +81,11 @@ export function ProjectsPage() {
             }
 
             setIsLoading(true)
-            setError(null)
             try {
                 const data = await projectsApi.search(keyword)
                 setProjects(data)
             } catch (err) {
-                const message = getErrorMessage(err)
-                setError(message)
-                showToast('error', message)
+                showToast('error', getErrorMessage(err))
             } finally {
                 setIsLoading(false)
             }
@@ -99,7 +94,7 @@ export function ProjectsPage() {
         return () => window.clearTimeout(timeout)
     }, [fetchProjects, search])
 
-    const formError = useMemo(() => {
+    const nameError = useMemo(() => {
         if (!form.name.trim()) return 'Project name is required'
         if (form.name.trim().length < 2)
             return 'Project name must be at least 2 characters'
@@ -108,22 +103,25 @@ export function ProjectsPage() {
         return null
     }, [form.name])
 
+    const descriptionError = useMemo(() => {
+        if (!form.description.trim()) return 'Project description is required'
+        if (form.description.trim().length < 10)
+            return 'Project description must be at least 10 characters'
+        if (form.description.trim().length > 300)
+            return 'Project description cannot exceed 300 characters'
+        return null
+    }, [form.description])
+
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        if (formError) {
-            setError(formError)
-            return
-        }
+        setSubmitted(true)
 
-        if (form.description.trim() && form.description.trim().length < 10) {
-            const msg = 'Project description must be at least 10 characters'
-            setError(msg)
-            showToast('error', msg)
+        if (nameError || descriptionError) {
+            // Errors are shown inline by InlineField — no duplicate toast
             return
         }
 
         setIsSaving(true)
-        setError(null)
         try {
             const payload = {
                 name: form.name.trim(),
@@ -146,10 +144,9 @@ export function ProjectsPage() {
             }
             setForm(emptyForm)
             setEditingProject(null)
+            setSubmitted(false)
         } catch (err) {
-            const message = getErrorMessage(err)
-            setError(message)
-            showToast('error', message)
+            showToast('error', getErrorMessage(err))
         } finally {
             setIsSaving(false)
         }
@@ -160,7 +157,6 @@ export function ProjectsPage() {
         const project = confirmDelete
         setConfirmDelete(null)
 
-        setError(null)
         try {
             await projectsApi.delete(project.id)
             setProjects((current) =>
@@ -168,9 +164,7 @@ export function ProjectsPage() {
             )
             showToast('success', 'Project deleted successfully')
         } catch (err) {
-            const message = getErrorMessage(err)
-            setError(message)
-            showToast('error', message)
+            showToast('error', getErrorMessage(err))
         }
     }
 
@@ -180,7 +174,17 @@ export function ProjectsPage() {
             name: project.name,
             description: project.description ?? '',
         })
-        setError(null)
+        setSubmitted(false)
+        // Focus name field when entering edit mode
+        window.requestAnimationFrame(() => nameInputRef.current?.focus())
+    }
+
+    function handleNewProject() {
+        setEditingProject(null)
+        setForm(emptyForm)
+        setSubmitted(false)
+        // Auto-focus the name input
+        window.requestAnimationFrame(() => nameInputRef.current?.focus())
     }
 
     function openProject(project: Project) {
@@ -198,11 +202,7 @@ export function ProjectsPage() {
                             variant="secondary"
                             size="sm"
                             leftIcon={<LuPlus size={16} />}
-                            onClick={() => {
-                                setEditingProject(null)
-                                setForm(emptyForm)
-                                setError(null)
-                            }}
+                            onClick={handleNewProject}
                         >
                             New Project
                         </Button>
@@ -234,30 +234,32 @@ export function ProjectsPage() {
                             {editingProject ? 'Edit Project' : 'Create Project'}
                         </h2>
                         <InlineField
+                            ref={nameInputRef}
                             label="Name"
                             placeholder="Project name"
                             value={form.name}
-                            onChange={(event) =>
+                            onChange={(event) => {
                                 setForm((current) => ({
                                     ...current,
                                     name: event.target.value,
                                 }))
-                            }
+                            }}
+                            error={nameError ?? undefined}
+                            showError={submitted}
                         />
                         <InlineField
                             label="Description"
-                            placeholder="Short description (optional)"
+                            placeholder="Short description"
                             value={form.description}
-                            onChange={(event) =>
+                            onChange={(event) => {
                                 setForm((current) => ({
                                     ...current,
                                     description: event.target.value,
                                 }))
-                            }
+                            }}
+                            error={descriptionError ?? undefined}
+                            showError={submitted}
                         />
-                        {error ? (
-                            <p className="text-xs text-red-300">{error}</p>
-                        ) : null}
                         <div className="flex items-center justify-end gap-3">
                             {editingProject ? (
                                 <Button
@@ -268,7 +270,7 @@ export function ProjectsPage() {
                                     onClick={() => {
                                         setEditingProject(null)
                                         setForm(emptyForm)
-                                        setError(null)
+                                        setSubmitted(false)
                                     }}
                                 >
                                     Cancel
@@ -386,7 +388,9 @@ export function ProjectsPage() {
                                                     }
                                                     aria-label="Delete project"
                                                     onClick={() =>
-                                                        setConfirmDelete(project)
+                                                        setConfirmDelete(
+                                                            project
+                                                        )
                                                     }
                                                 />
                                             </div>

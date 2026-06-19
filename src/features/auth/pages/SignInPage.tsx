@@ -31,6 +31,7 @@ export function SignInPage() {
     const [verificationCode, setVerificationCode] = useState('')
     const [needsVerification, setNeedsVerification] = useState(false)
     const [errors, setErrors] = useState<FormErrors>({})
+    const [submitAttempted, setSubmitAttempted] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [message, setMessage] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
@@ -38,6 +39,7 @@ export function SignInPage() {
 
     async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        setSubmitAttempted(true)
 
         const nextErrors: FormErrors = {}
         if (!email.trim()) {
@@ -56,6 +58,8 @@ export function SignInPage() {
         try {
             const data = await authApi.signIn({ email, password, rememberMe })
             login(data)
+            setErrors({})
+            setSubmitAttempted(false)
             navigate(ROUTES.dashboard)
         } catch (err) {
             const message =
@@ -88,6 +92,7 @@ export function SignInPage() {
             })
             setNeedsVerification(false)
             setVerificationCode('')
+            setErrors({})
             setMessage(result || 'Email verified successfully')
         } catch (err) {
             setError(
@@ -148,19 +153,26 @@ export function SignInPage() {
                     label="Email Address"
                     type="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                        setEmail(event.target.value)
+                        if (errors.email) setErrors((e) => ({ ...e, email: undefined }))
+                    }}
                     autoComplete="email"
                     placeholder="name@gmail.com"
                     required
                     icon={<FiMail size={18} />}
                     error={errors.email}
+                    showError={submitAttempted}
                 />
                 <PasswordField
                     id={passwordId}
                     name="password"
                     label="Password"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => {
+                        setPassword(event.target.value)
+                        if (errors.password) setErrors((e) => ({ ...e, password: undefined }))
+                    }}
                     autoComplete="current-password"
                     placeholder="••••••••"
                     required
@@ -172,6 +184,8 @@ export function SignInPage() {
                             Forgot password?
                         </Link>
                     }
+                    error={errors.password}
+                    showError={submitAttempted}
                 />
                 <div className="flex items-center justify-between gap-4">
                     <CheckboxField
@@ -194,12 +208,15 @@ export function SignInPage() {
                             label="Verification Code"
                             type="text"
                             value={verificationCode}
-                            onChange={(event) =>
+                            onChange={(event) => {
                                 setVerificationCode(event.target.value)
-                            }
+                                if (errors.verificationCode)
+                                    setErrors((e) => ({ ...e, verificationCode: undefined }))
+                            }}
                             autoComplete="one-time-code"
                             placeholder="Enter email code"
                             error={errors.verificationCode}
+                            showError={submitAttempted}
                         />
                         <div className="flex flex-wrap items-center gap-3">
                             <PrimaryButton

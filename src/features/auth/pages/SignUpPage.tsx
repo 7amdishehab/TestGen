@@ -35,11 +35,13 @@ export function SignUpPage() {
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [errors, setErrors] = useState<FormErrors>({})
+    const [submitAttempted, setSubmitAttempted] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(false)
 
     async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
+        setSubmitAttempted(true)
 
         const nextErrors: FormErrors = {}
         const sanitizedUsername = username.trim()
@@ -83,6 +85,8 @@ export function SignUpPage() {
                 password,
                 jobDescription: sanitizedJobDescription,
             })
+            setErrors({})
+            setSubmitAttempted(false)
             // Redirect to verify email page with the email prefilled
             navigate(ROUTES.verifyEmail, { state: { email: sanitizedEmail } })
         } catch (err) {
@@ -120,12 +124,17 @@ export function SignUpPage() {
                     label="Username"
                     type="text"
                     value={username}
-                    onChange={(event) => setUsername(event.target.value)}
+                    onChange={(event) => {
+                        setUsername(event.target.value)
+                        if (errors.username)
+                            setErrors((e) => ({ ...e, username: undefined }))
+                    }}
                     autoComplete="username"
                     placeholder="username"
                     required
                     icon={<FiUser size={18} />}
                     error={errors.username}
+                    showError={submitAttempted}
                 />
 
                 <InputField
@@ -134,12 +143,17 @@ export function SignUpPage() {
                     label="Email Address"
                     type="email"
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                        setEmail(event.target.value)
+                        if (errors.email)
+                            setErrors((e) => ({ ...e, email: undefined }))
+                    }}
                     autoComplete="email"
                     placeholder="name@gmail.com"
                     required
                     icon={<FiMail size={18} />}
                     error={errors.email}
+                    showError={submitAttempted}
                 />
 
                 <InputField
@@ -148,12 +162,20 @@ export function SignUpPage() {
                     label="Job Description"
                     type="text"
                     value={jobDescription}
-                    onChange={(event) => setJobDescription(event.target.value)}
+                    onChange={(event) => {
+                        setJobDescription(event.target.value)
+                        if (errors.jobDescription)
+                            setErrors((e) => ({
+                                ...e,
+                                jobDescription: undefined,
+                            }))
+                    }}
                     autoComplete="organization-title"
                     placeholder="Job Description"
                     required
                     icon={<FiUser size={18} />}
                     error={errors.jobDescription}
+                    showError={submitAttempted}
                 />
 
                 <PasswordField
@@ -161,11 +183,16 @@ export function SignUpPage() {
                     name="password"
                     label="Password"
                     value={password}
-                    onChange={(event) => setPassword(event.target.value)}
+                    onChange={(event) => {
+                        setPassword(event.target.value)
+                        if (errors.password)
+                            setErrors((e) => ({ ...e, password: undefined }))
+                    }}
                     autoComplete="new-password"
                     placeholder="••••••••"
                     required
                     error={errors.password}
+                    showError={submitAttempted}
                 />
 
                 <PasswordField
@@ -173,11 +200,19 @@ export function SignUpPage() {
                     name="confirmPassword"
                     label="Confirm Password"
                     value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    onChange={(event) => {
+                        setConfirmPassword(event.target.value)
+                        if (errors.confirmPassword)
+                            setErrors((e) => ({
+                                ...e,
+                                confirmPassword: undefined,
+                            }))
+                    }}
                     autoComplete="new-password"
                     placeholder="••••••••"
                     required
                     error={errors.confirmPassword}
+                    showError={submitAttempted}
                 />
 
                 <CheckboxField id={termsId} name="terms" required>

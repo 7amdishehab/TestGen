@@ -12,6 +12,7 @@ type PasswordFieldProps = Omit<
     label: string
     labelRight?: ReactNode
     error?: string
+    showError?: boolean
 }
 
 export function PasswordField({
@@ -23,6 +24,7 @@ export function PasswordField({
     required,
     labelRight,
     error,
+    showError,
     ...props
 }: PasswordFieldProps) {
     const [showPassword, setShowPassword] = useState(false)
@@ -38,6 +40,7 @@ export function PasswordField({
             placeholder={placeholder}
             required={required}
             error={error}
+            showError={showError}
             icon={<FiLock size={18} />}
             {...props}
             rightSlot={

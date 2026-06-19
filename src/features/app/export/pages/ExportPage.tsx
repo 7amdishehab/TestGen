@@ -1,7 +1,8 @@
 import { AppCard } from '../../shared/components/AppCard'
 import { PageHeader } from '../../shared/components/PageHeader'
 import { Button } from '../../../landing/components/Button'
-import { LuBookOpen, LuChevronDown } from 'react-icons/lu'
+import { AppSelect } from '../../../../components/ui/AppSelect'
+import { LuBookOpen, LuInfo } from 'react-icons/lu'
 import { FiFileText } from 'react-icons/fi'
 import { RiFileExcel2Line } from 'react-icons/ri'
 import { useEffect, useState } from 'react'
@@ -21,7 +22,7 @@ export function ExportPage() {
     const [selectedRequirementId, setSelectedRequirementId] = useState('')
     const [scope, setScope] = useState<'project' | 'requirement'>('project')
     const [toast, setToast] = useState<{
-        variant: 'success' | 'error'
+        variant: 'success' | 'error' | 'warning'
         message: string
     } | null>(null)
     const [isExporting, setIsExporting] = useState<ExportFormat | null>(null)
@@ -75,18 +76,43 @@ export function ExportPage() {
         }
     }, [selectedProjectId])
 
-    const canExport =
-        scope === 'project'
-            ? selectedProjectId.length > 0
-            : selectedRequirementId.length > 0
-    const exportHint = !selectedProjectId
-        ? 'Select a project first to enable export actions.'
-        : scope === 'requirement' && !selectedRequirementId
-          ? 'Choose a requirement to export only its saved test cases.'
+    // Derive validation state
+    const missingProject = !selectedProjectId
+    const missingRequirement =
+        scope === 'requirement' && !selectedRequirementId
+    const canExport = !missingProject && !missingRequirement
+
+    function getValidationMessage(): string | null {
+        if (missingProject) return null // shown as inline hint
+        if (missingRequirement) return null
+        return null
+    }
+
+    // Visible hint text shown below the form
+    const exportHint = missingProject
+        ? null
+        : missingRequirement
+          ? null
           : 'The selected scope will be exported as PDF, Excel, or Word.'
 
     async function handleExport(format: ExportFormat) {
-        if (!canExport) return
+        // Validate before exporting
+        if (missingProject) {
+            setToast({
+                variant: 'warning',
+                message:
+                    'Please select a project before exporting.',
+            })
+            return
+        }
+        if (missingRequirement) {
+            setToast({
+                variant: 'warning',
+                message:
+                    'You selected "Selected Requirement" scope — please choose a requirement to export.',
+            })
+            return
+        }
 
         setIsExporting(format)
         setToast(null)
@@ -147,107 +173,112 @@ export function ExportPage() {
                     Export Data
                 </h2>
 
-                <AppCard className="p-4">
+                <AppCard className="p-5">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <label className="flex flex-col gap-2">
-                            <span className="text-[11px] text-(--landing-subtle)">
-                                Project
-                            </span>
-                            <div className="relative">
-                                <select
-                                    value={selectedProjectId}
-                                    onChange={(event) =>
-                                        setSelectedProjectId(event.target.value)
-                                    }
-                                    className="w-full appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) px-3 py-3 pr-10 text-xs text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
-                                >
-                                    <option value="">Select project</option>
-                                    {projects.map((project) => (
-                                        <option
-                                            key={project.id}
-                                            value={project.id}
-                                        >
-                                            {project.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <LuChevronDown
-                                    size={14}
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(--landing-subtle)"
-                                />
-                            </div>
-                        </label>
+                        <AppSelect
+                            label="Project"
+                            id="export-project"
+                            value={selectedProjectId}
+                            onChange={(event) =>
+                                setSelectedProjectId(event.target.value)
+                            }
+                            placeholder="Select project"
+                            options={projects.map((p) => ({
+                                value: p.id,
+                                label: p.name,
+                            }))}
+                            error={
+                                missingProject && isExporting !== null
+                                    ? 'A project is required'
+                                    : undefined
+                            }
+                        />
 
-                        <label className="flex flex-col gap-2">
-                            <span className="text-[11px] text-(--landing-subtle)">
-                                Scope
-                            </span>
-                            <div className="relative">
-                                <select
-                                    value={scope}
-                                    onChange={(event) =>
-                                        setScope(
-                                            event.target.value as
-                                                | 'project'
-                                                | 'requirement'
-                                        )
-                                    }
-                                    className="w-full appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) px-3 py-3 pr-10 text-xs text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
-                                >
-                                    <option value="project">
-                                        Entire Project
-                                    </option>
-                                    <option value="requirement">
-                                        Selected Requirement
-                                    </option>
-                                </select>
-                                <LuChevronDown
-                                    size={14}
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(--landing-subtle)"
-                                />
-                            </div>
-                        </label>
+                        <AppSelect
+                            label="Scope"
+                            id="export-scope"
+                            value={scope}
+                            onChange={(event) =>
+                                setScope(
+                                    event.target.value as
+                                        | 'project'
+                                        | 'requirement'
+                                )
+                            }
+                            options={[
+                                {
+                                    value: 'project',
+                                    label: 'Entire Project',
+                                },
+                                {
+                                    value: 'requirement',
+                                    label: 'Selected Requirement',
+                                },
+                            ]}
+                        />
+
                         {scope === 'requirement' ? (
-                            <label className="flex flex-col gap-2 md:col-span-2">
-                                <span className="text-[11px] text-(--landing-subtle)">
-                                    Requirement
-                                </span>
-                                <div className="relative">
-                                    <select
-                                        value={selectedRequirementId}
-                                        onChange={(event) =>
-                                            setSelectedRequirementId(
-                                                event.target.value
-                                            )
-                                        }
-                                        className="w-full appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) px-3 py-3 pr-10 text-xs text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
-                                    >
-                                        <option value="">
-                                            Select requirement
-                                        </option>
-                                        {requirements.map((requirement) => (
-                                            <option
-                                                key={requirement.id}
-                                                value={requirement.id}
-                                            >
-                                                {requirement.title}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <LuChevronDown
-                                        size={14}
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(--landing-subtle)"
-                                    />
-                                </div>
-                            </label>
+                            <AppSelect
+                                label="Requirement"
+                                id="export-requirement"
+                                value={selectedRequirementId}
+                                onChange={(event) =>
+                                    setSelectedRequirementId(event.target.value)
+                                }
+                                placeholder={
+                                    !selectedProjectId
+                                        ? 'Select a project first'
+                                        : requirements.length === 0
+                                          ? 'No requirements available'
+                                          : 'Select requirement'
+                                }
+                                disabled={
+                                    !selectedProjectId ||
+                                    requirements.length === 0
+                                }
+                                options={requirements.map((r) => ({
+                                    value: r.id,
+                                    label: r.title,
+                                }))}
+                                wrapperClassName="md:col-span-2"
+                                error={
+                                    missingRequirement && isExporting !== null
+                                        ? 'A requirement is required for this scope'
+                                        : undefined
+                                }
+                            />
                         ) : null}
                     </div>
-                    <p className="mt-3 text-xs text-(--landing-subtle)">
-                        {exportHint}
-                    </p>
+
+                    {/* Validation banners */}
+                    {missingProject ? (
+                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-amber-300">
+                            <LuInfo
+                                size={15}
+                                className="mt-0.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                Select a project to enable export actions.
+                            </span>
+                        </div>
+                    ) : missingRequirement ? (
+                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-amber-300">
+                            <LuInfo
+                                size={15}
+                                className="mt-0.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>
+                                Choose a requirement to export only its saved
+                                test cases.
+                            </span>
+                        </div>
+                    ) : exportHint ? (
+                        <p className="mt-3 text-xs text-(--landing-subtle)">
+                            {exportHint}
+                        </p>
+                    ) : null}
                 </AppCard>
 
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -273,7 +304,7 @@ export function ExportPage() {
                                 variant="secondary"
                                 size="sm"
                                 className="text-emerald-300"
-                                disabled={!canExport || isExporting !== null}
+                                disabled={isExporting !== null}
                                 onClick={() => void handleExport('excel')}
                             >
                                 {isExporting === 'excel'
@@ -289,7 +320,7 @@ export function ExportPage() {
                                 <FiFileText size={18} aria-hidden="true" />
                             </div>
                             <h3 className="text-sm font-semibold text-(--landing-text)">
-                                Export to PDF
+                                Export to PDF / Word
                             </h3>
                             <p className="mt-2 text-xs text-(--landing-muted)">
                                 Generate a project report with requirement
@@ -302,7 +333,7 @@ export function ExportPage() {
                                 variant="secondary"
                                 size="sm"
                                 className="text-sky-300"
-                                disabled={!canExport || isExporting !== null}
+                                disabled={isExporting !== null}
                                 onClick={() => void handleExport('word')}
                             >
                                 {isExporting === 'word'
@@ -313,7 +344,7 @@ export function ExportPage() {
                                 variant="secondary"
                                 size="sm"
                                 className="text-red-300"
-                                disabled={!canExport || isExporting !== null}
+                                disabled={isExporting !== null}
                                 onClick={() => void handleExport('pdf')}
                             >
                                 {isExporting === 'pdf'

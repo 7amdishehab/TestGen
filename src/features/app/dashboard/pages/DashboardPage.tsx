@@ -1,9 +1,4 @@
-import {
-    LuCalendarDays,
-    LuClock3,
-    LuFileText,
-    LuShield,
-} from 'react-icons/lu'
+import { LuCalendarDays, LuClock3, LuFileText, LuShield } from 'react-icons/lu'
 import { AppBadge } from '../../shared/components/AppBadge'
 import { AppCard } from '../../shared/components/AppCard'
 import { DataTable } from '../../shared/components/DataTable'
@@ -25,8 +20,9 @@ type RecentGenerationRow = {
     type: 'Boundary' | 'Negative' | 'Positive'
     coverage: string
     date: string
+    eventType?: string
+    rawTime?: string
 }
-
 function CoverageRing({ value }: { value: number }) {
     const size = 176
     const strokeWidth = 18
@@ -82,20 +78,34 @@ function TypeDonut({
     const total = positive + negative + boundary
     const hasData = total > 0
 
-    // Build segments only when there is data
-    const segments = hasData
-        ? [
-              { value: positive, color: 'var(--landing-primary)' },
-              { value: negative, color: '#a855f7' },
-              { value: boundary, color: '#ec4899' },
-          ]
-        : []
+    // Normalize so values always sum to exactly 100 (handles float rounding)
+    const rawSegments = [
+        { value: positive, color: 'var(--landing-primary)' },
+        { value: negative, color: '#a855f7' },
+        { value: boundary, color: '#ec4899' },
+    ]
 
-    // Each segment starts at the angle accumulated so far.
-    // strokeDashoffset shifts the start of the stroke.
-    // SVG starts at 3 o'clock; we rotate the element by -90° to start at 12 o'clock.
-    // Formula: dashOffset = circumference/4 - accumulated (because svg dashoffset
-    // subtracts from the stroke-start position).
+    const normalized = (() => {
+        if (!hasData) return rawSegments.map((s) => ({ ...s, value: 0 }))
+        const scale = 100 / total
+        let remaining = 100
+        return rawSegments.map((s, i) => {
+            if (i === rawSegments.length - 1) {
+                return { ...s, value: remaining }
+            }
+            const v = Math.round(s.value * scale)
+            remaining -= v
+            return { ...s, value: v }
+        })
+    })()
+
+    // Gap between segments in px (only applied when segment exists)
+    const GAP = 2
+
+    // Correct offset formula:
+    // SVG dashoffset shifts the paint start position backward along the stroke.
+    // offset = circumference - accumulatedArcLength
+    // We then use transform rotate(-90°) to start at 12 o'clock.
     let accumulatedLength = 0
 
     return (
@@ -110,33 +120,39 @@ function TypeDonut({
                 cy={size / 2}
                 r={radius}
                 fill="none"
-                stroke={hasData ? 'var(--landing-card)' : 'var(--landing-border)'}
+                stroke={
+                    hasData ? 'var(--landing-card)' : 'var(--landing-border)'
+                }
                 strokeWidth={strokeWidth}
                 opacity={hasData ? 1 : 0.4}
             />
-            {segments.map((segment) => {
-                const segmentLength = (circumference * Math.max(0, segment.value)) / 100
-                const dashOffset = circumference / 4 - accumulatedLength
-                accumulatedLength += segmentLength
+            {hasData &&
+                normalized.map((segment) => {
+                    const arcLength = (circumference * segment.value) / 100
+                    // Paint this arc, leave the rest invisible
+                    const visibleLength = Math.max(0, arcLength - GAP)
+                    // offset positions the start of the visible stroke
+                    const offset = circumference - accumulatedLength
+                    accumulatedLength += arcLength
 
-                if (segmentLength < 0.5) return null
+                    if (visibleLength < 0.5) return null
 
-                return (
-                    <circle
-                        key={segment.color}
-                        cx={size / 2}
-                        cy={size / 2}
-                        r={radius}
-                        fill="none"
-                        stroke={segment.color}
-                        strokeWidth={strokeWidth - 2}
-                        strokeLinecap="butt"
-                        strokeDasharray={`${segmentLength - 2} ${circumference - segmentLength + 2}`}
-                        strokeDashoffset={dashOffset}
-                        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                    />
-                )
-            })}
+                    return (
+                        <circle
+                            key={segment.color}
+                            cx={size / 2}
+                            cy={size / 2}
+                            r={radius}
+                            fill="none"
+                            stroke={segment.color}
+                            strokeWidth={strokeWidth - 2}
+                            strokeLinecap="butt"
+                            strokeDasharray={`${visibleLength} ${circumference - visibleLength}`}
+                            strokeDashoffset={offset}
+                            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+                        />
+                    )
+                })}
         </svg>
     )
 }
@@ -251,6 +267,7 @@ export function DashboardPage() {
     const [error, setError] = useState<string | null>(null)
     const [isExportingPdf, setIsExportingPdf] = useState(false)
     const [isExportingWord, setIsExportingWord] = useState(false)
+    const [showExtra, setShowExtra] = useState(false)
     const [isLoading, setIsLoading] = useState(true)
     const todayLabel = new Intl.DateTimeFormat('en', {
         month: 'short',
@@ -266,6 +283,15 @@ export function DashboardPage() {
         }))
     }, [dashboard])
     const maxBarValue = Math.max(1, ...bars.map((bar) => bar.value))
+    const trendBars = useMemo(() => {
+        const source = dashboard?.generationTrend ?? []
+        if (source.length === 0) return []
+        return source.map((t) => ({
+            label: t.date,
+            value: t.generatedTestcases,
+        }))
+    }, [dashboard])
+    const maxTrendValue = Math.max(1, ...trendBars.map((b) => b.value))
     const positive = typePercent(dashboard, 'positive')
     const negative = typePercent(dashboard, 'negative')
     const boundary = typePercent(dashboard, 'boundary')
@@ -297,14 +323,19 @@ export function DashboardPage() {
     const recentRows =
         dashboard?.recentActivity.map((activity, index) => ({
             id: `${activity.type}-${activity.time}-${index}`,
-            status: 'Generated' as const,
+            status: activity.type.startsWith('EXPORTED')
+                ? ('Generated' as const)
+                : ('Generated' as const),
             module: activity.name,
+            // keep legacy type mapping but include raw event type
             type:
                 activity.type === 'TESTCASE_GENERATED'
                     ? ('Positive' as const)
                     : ('Boundary' as const),
             coverage: `${dashboard.generationSuccessRate}%`,
             date: formatDate(activity.time),
+            eventType: activity.type,
+            rawTime: activity.time,
         })) ?? []
 
     const recentColumns = useMemo(
@@ -358,6 +389,15 @@ export function DashboardPage() {
                     >
                         {row.type}
                     </AppBadge>
+                ),
+            },
+            {
+                key: 'event',
+                header: 'Event',
+                cell: (row: RecentGenerationRow) => (
+                    <span className="text-sm text-(--landing-muted)">
+                        {row.eventType}
+                    </span>
                 ),
             },
             {
@@ -468,6 +508,14 @@ export function DashboardPage() {
                                     ? 'Exporting Word...'
                                     : 'Export Word'}
                             </Button>
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                className="border-(--landing-border) bg-transparent text-(--landing-muted) hover:bg-(--landing-border)/10"
+                                onClick={() => setShowExtra((s) => !s)}
+                            >
+                                {showExtra ? 'Hide Details' : 'Show Details'}
+                            </Button>
                         </div>
                     </>
                 }
@@ -487,6 +535,7 @@ export function DashboardPage() {
                 </div>
             ) : (
                 <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    {/* user card moved to details panel to avoid UI changes by default */}
                     <AppCard className="relative min-h-33 overflow-hidden p-8">
                         <LuFileText
                             size={86}
@@ -534,6 +583,103 @@ export function DashboardPage() {
                 </section>
             )}
 
+            {showExtra && (
+                <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    <AppCard className="min-h-44 p-6">
+                        <h3 className="text-sm font-semibold text-(--landing-text)">
+                            Generation Trend
+                        </h3>
+                        <div className="mt-4">
+                            {trendBars.length === 0 ? (
+                                <div className="text-sm text-(--landing-muted)">
+                                    No trend data
+                                </div>
+                            ) : (
+                                <ProjectBarsChart
+                                    bars={trendBars}
+                                    maxBarValue={maxTrendValue}
+                                />
+                            )}
+                        </div>
+                    </AppCard>
+
+                    <AppCard className="min-h-44 p-6">
+                        <h3 className="text-sm font-semibold text-(--landing-text)">
+                            Projects
+                        </h3>
+                        <div className="mt-4 flex flex-col gap-3 text-sm">
+                            {(dashboard?.projectBreakdown ?? []).map((p) => (
+                                <div
+                                    key={p.id}
+                                    className="flex items-center justify-between"
+                                >
+                                    <div>
+                                        <div className="font-semibold text-(--landing-text)">
+                                            {p.name}
+                                        </div>
+                                        <div className="text-xs text-(--landing-muted)">
+                                            Last activity:{' '}
+                                            {formatDate(p.lastActivityAt)}
+                                        </div>
+                                    </div>
+                                    <div className="text-right text-sm">
+                                        <div className="font-bold">
+                                            {p.testcasesCount}
+                                        </div>
+                                        <div className="text-xs text-(--landing-muted)">
+                                            Testcases
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                            {dashboard?.projectBreakdown?.length === 0 && (
+                                <div className="text-sm text-(--landing-muted)">
+                                    No projects
+                                </div>
+                            )}
+                        </div>
+                    </AppCard>
+
+                    <AppCard className="min-h-44 p-6">
+                        <h3 className="text-sm font-semibold text-(--landing-text)">
+                            Requirements
+                        </h3>
+                        <div className="mt-4 flex flex-col gap-3 text-sm">
+                            {(dashboard?.requirementBreakdown ?? []).map(
+                                (r) => (
+                                    <div
+                                        key={r.id}
+                                        className="flex items-center justify-between"
+                                    >
+                                        <div>
+                                            <div className="font-semibold text-(--landing-text)">
+                                                {r.name}
+                                            </div>
+                                            <div className="text-xs text-(--landing-muted)">
+                                                Last activity:{' '}
+                                                {formatDate(r.lastActivityAt)}
+                                            </div>
+                                        </div>
+                                        <div className="text-right text-sm">
+                                            <div className="font-bold">
+                                                {r.testcasesCount}
+                                            </div>
+                                            <div className="text-xs text-(--landing-muted)">
+                                                Testcases
+                                            </div>
+                                        </div>
+                                    </div>
+                                )
+                            )}
+                            {dashboard?.requirementBreakdown?.length === 0 && (
+                                <div className="text-sm text-(--landing-muted)">
+                                    No requirements
+                                </div>
+                            )}
+                        </div>
+                    </AppCard>
+                </section>
+            )}
             {/* Chart row – skeleton while loading */}
             {isLoading ? (
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -548,111 +694,112 @@ export function DashboardPage() {
                 </div>
             ) : (
                 <section className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <AppCard className="min-h-70 p-8">
-                    <div className="flex items-center justify-between">
+                    <AppCard className="min-h-70 p-8">
+                        <div className="flex items-center justify-between">
+                            <h2 className="text-base font-semibold text-(--landing-text)">
+                                Requirements Coverage
+                            </h2>
+                            <span className="text-xs font-semibold text-(--landing-subtle)">
+                                Real-time
+                            </span>
+                        </div>
+
+                        <div className="mt-8 flex items-center justify-center">
+                            <div className="relative flex h-44 w-44 items-center justify-center">
+                                <CoverageRing value={coverage.percentage} />
+                                {/* <div className="absolute inset-[18px] rounded-full bg-(--landing-card)" /> */}
+                                <div className="absolute text-center">
+                                    <div className="text-3xl font-bold text-(--landing-text)">
+                                        {coverage.percentage}%
+                                    </div>
+                                    <div className="mt-2 text-xs text-(--landing-muted)">
+                                        {coverage.coveredRequirements} /{' '}
+                                        {coverage.totalRequirements}{' '}
+                                        requirements
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </AppCard>
+
+                    <AppCard className="min-h-70 p-8">
                         <h2 className="text-base font-semibold text-(--landing-text)">
-                            Requirements Coverage
+                            Test Case Types
                         </h2>
-                        <span className="text-xs font-semibold text-(--landing-subtle)">
-                            Real-time
-                        </span>
-                    </div>
 
-                    <div className="mt-8 flex items-center justify-center">
-                        <div className="relative flex h-44 w-44 items-center justify-center">
-                            <CoverageRing value={coverage.percentage} />
-                            {/* <div className="absolute inset-[18px] rounded-full bg-(--landing-card)" /> */}
-                            <div className="absolute text-center">
-                                <div className="text-3xl font-bold text-(--landing-text)">
-                                    {coverage.percentage}%
-                                </div>
-                                <div className="mt-2 text-xs text-(--landing-muted)">
-                                    {coverage.coveredRequirements} /{' '}
-                                    {coverage.totalRequirements} requirements
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </AppCard>
-
-                <AppCard className="min-h-70 p-8">
-                    <h2 className="text-base font-semibold text-(--landing-text)">
-                        Test Case Types
-                    </h2>
-
-                    <div className="mt-8 flex items-center justify-between gap-8">
-                        <TypeDonut
-                            positive={positive}
-                            negative={negative}
-                            boundary={boundary}
-                        />
-
-                        <div className="flex flex-1 flex-col gap-6 text-sm">
-                            <div className="flex items-start gap-4">
-                                <span className="mt-1 h-3 w-3 rounded-full bg-(--landing-primary)" />
-                                <div>
-                                    <div className="text-(--landing-muted)">
-                                        Positive
-                                    </div>
-                                    <div className="mt-1 font-bold text-(--landing-text)">
-                                        {positive}%
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-4">
-                                <span className="mt-1 h-3 w-3 rounded-full bg-purple-500" />
-                                <div>
-                                    <div className="text-(--landing-muted)">
-                                        Negative
-                                    </div>
-                                    <div className="mt-1 font-bold text-(--landing-text)">
-                                        {negative}%
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="flex items-start gap-4">
-                                <span className="mt-1 h-3 w-3 rounded-full bg-pink-500" />
-                                <div>
-                                    <div className="text-(--landing-muted)">
-                                        Boundary
-                                    </div>
-                                    <div className="mt-1 font-bold text-(--landing-text)">
-                                        {boundary}%
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </AppCard>
-
-                <AppCard className="min-h-70 p-8">
-                    <h2 className="text-base font-semibold text-(--landing-text)">
-                        Test Cases per Project
-                    </h2>
-
-                    {bars.length === 0 ? (
-                        <div className="mt-6">
-                            <EmptyState
-                                icon={
-                                    <LuFileText
-                                        size={18}
-                                        aria-hidden="true"
-                                    />
-                                }
-                                title="No project data"
-                                description="Create projects and generate test cases to see the breakdown here."
+                        <div className="mt-8 flex items-center justify-between gap-8">
+                            <TypeDonut
+                                positive={positive}
+                                negative={negative}
+                                boundary={boundary}
                             />
+
+                            <div className="flex flex-1 flex-col gap-6 text-sm">
+                                <div className="flex items-start gap-4">
+                                    <span className="mt-1 h-3 w-3 rounded-full bg-(--landing-primary)" />
+                                    <div>
+                                        <div className="text-(--landing-muted)">
+                                            Positive
+                                        </div>
+                                        <div className="mt-1 font-bold text-(--landing-text)">
+                                            {positive}%
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-start gap-4">
+                                    <span className="mt-1 h-3 w-3 rounded-full bg-purple-500" />
+                                    <div>
+                                        <div className="text-(--landing-muted)">
+                                            Negative
+                                        </div>
+                                        <div className="mt-1 font-bold text-(--landing-text)">
+                                            {negative}%
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="flex items-start gap-4">
+                                    <span className="mt-1 h-3 w-3 rounded-full bg-pink-500" />
+                                    <div>
+                                        <div className="text-(--landing-muted)">
+                                            Boundary
+                                        </div>
+                                        <div className="mt-1 font-bold text-(--landing-text)">
+                                            {boundary}%
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    ) : (
-                        <div className="relative mt-7 h-44 border-b border-(--landing-border)">
-                            <ProjectBarsChart
-                                bars={bars}
-                                maxBarValue={maxBarValue}
-                            />
-                        </div>
-                    )}
-                </AppCard>
-            </section>
+                    </AppCard>
+
+                    <AppCard className="min-h-70 p-8">
+                        <h2 className="text-base font-semibold text-(--landing-text)">
+                            Test Cases per Project
+                        </h2>
+
+                        {bars.length === 0 ? (
+                            <div className="mt-6">
+                                <EmptyState
+                                    icon={
+                                        <LuFileText
+                                            size={18}
+                                            aria-hidden="true"
+                                        />
+                                    }
+                                    title="No project data"
+                                    description="Create projects and generate test cases to see the breakdown here."
+                                />
+                            </div>
+                        ) : (
+                            <div className="relative mt-7 h-44 border-b border-(--landing-border)">
+                                <ProjectBarsChart
+                                    bars={bars}
+                                    maxBarValue={maxBarValue}
+                                />
+                            </div>
+                        )}
+                    </AppCard>
+                </section>
             )}
 
             <section>
@@ -672,12 +819,15 @@ export function DashboardPage() {
                     {isLoading ? (
                         <div className="divide-y divide-(--landing-border) px-6">
                             {[1, 2, 3, 4].map((i) => (
-                                <div key={i} className="flex items-center gap-6 py-4">
-                                    <div className="w-24 animate-pulse rounded-full bg-(--landing-card) h-6" />
-                                    <div className="flex-1 animate-pulse rounded bg-(--landing-card) h-4" />
-                                    <div className="w-20 animate-pulse rounded bg-(--landing-card) h-4" />
-                                    <div className="w-16 animate-pulse rounded bg-(--landing-card) h-4" />
-                                    <div className="w-24 animate-pulse rounded bg-(--landing-card) h-4" />
+                                <div
+                                    key={i}
+                                    className="flex items-center gap-6 py-4"
+                                >
+                                    <div className="h-6 w-24 animate-pulse rounded-full bg-(--landing-card)" />
+                                    <div className="h-4 flex-1 animate-pulse rounded bg-(--landing-card)" />
+                                    <div className="h-4 w-20 animate-pulse rounded bg-(--landing-card)" />
+                                    <div className="h-4 w-16 animate-pulse rounded bg-(--landing-card)" />
+                                    <div className="h-4 w-24 animate-pulse rounded bg-(--landing-card)" />
                                 </div>
                             ))}
                         </div>

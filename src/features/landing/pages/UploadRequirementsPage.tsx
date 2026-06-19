@@ -14,7 +14,12 @@ import { AppBadge } from '../../app/shared/components/AppBadge'
 import { IconButton } from '../../app/shared/components/IconButton'
 import { Toast } from '../../../components/ui/Toast'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
-import { projectsApi, requirementsApi } from '../../../lib/apiClient'
+import { AppSelect } from '../../../components/ui/AppSelect'
+import {
+    projectsApi,
+    requirementsApi,
+    testCasesApi,
+} from '../../../lib/apiClient'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import type { Project, Requirement, SavedTestCase } from '../../../types'
 import { EmptyState } from '../../app/shared/components/EmptyState'
@@ -77,6 +82,8 @@ export function UploadRequirementsPage() {
     const [confirmDeleteReq, setConfirmDeleteReq] =
         useState<Requirement | null>(null)
     const [confirmClearCases, setConfirmClearCases] = useState(false)
+    const [confirmDeleteTestCase, setConfirmDeleteTestCase] =
+        useState<SavedTestCase | null>(null)
     const [hasSubmitted, setHasSubmitted] = useState(false)
     const [touchedFields, setTouchedFields] =
         useState<RequirementFormTouched>(emptyTouched)
@@ -222,6 +229,8 @@ export function UploadRequirementsPage() {
             }
             setForm(emptyForm)
             setEditingRequirement(null)
+            setHasSubmitted(false)
+            setTouchedFields(emptyTouched)
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
@@ -307,6 +316,25 @@ export function UploadRequirementsPage() {
         }
     }
 
+    async function handleDeleteTestCase() {
+        if (!confirmDeleteTestCase) return
+        const testCase = confirmDeleteTestCase
+        setConfirmDeleteTestCase(null)
+
+        setError(null)
+        try {
+            await testCasesApi.delete(testCase.id)
+            setTestCases((current) =>
+                current.filter((tc) => tc.id !== testCase.id)
+            )
+            showToast('success', 'Test case deleted successfully')
+        } catch (err) {
+            const message = getErrorMessage(err)
+            setError(message)
+            showToast('error', message)
+        }
+    }
+
     if (!projectId) {
         return (
             <div className="flex flex-col gap-8">
@@ -337,52 +365,32 @@ export function UploadRequirementsPage() {
 
                         {projectsList && projectsList.length > 0 ? (
                             <div className="mt-2 flex flex-col gap-2">
-                                <span className="text-[11px] text-(--landing-subtle)">
-                                    Quick open
-                                </span>
-                                <div className="flex items-center gap-3">
-                                    <div className="relative flex-1">
-                                        <select
-                                            aria-label="Select project"
-                                            className="w-full appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) px-3 py-2.5 pr-8 text-sm text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
-                                            value={selectedProjectForOpen ?? ''}
-                                            onChange={(e) =>
-                                                setSelectedProjectForOpen(
-                                                    Number(e.target.value)
-                                                )
-                                            }
-                                        >
-                                            {projectsList.map((p) => (
-                                                <option key={p.id} value={p.id}>
-                                                    {p.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <svg
-                                            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-(--landing-subtle)"
-                                            width="14"
-                                            height="14"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            aria-hidden="true"
-                                        >
-                                            <polyline points="6 9 12 15 18 9" />
-                                        </svg>
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        onClick={() => {
-                                            if (!selectedProjectForOpen) return
-                                            navigate(
-                                                `${ROUTES.uploadRequirements}?projectId=${selectedProjectForOpen}`
-                                            )
-                                        }}
-                                    >
-                                        Open
-                                    </Button>
-                                </div>
+                                <AppSelect
+                                    label="Quick open"
+                                    id="quick-open-project"
+                                    value={selectedProjectForOpen ?? ''}
+                                    onChange={(e) =>
+                                        setSelectedProjectForOpen(
+                                            Number(e.target.value)
+                                        )
+                                    }
+                                    options={projectsList.map((p) => ({
+                                        value: p.id,
+                                        label: p.name,
+                                    }))}
+                                />
+                                <Button
+                                    size="sm"
+                                    onClick={() => {
+                                        if (!selectedProjectForOpen) return
+                                        navigate(
+                                            `${ROUTES.uploadRequirements}?projectId=${selectedProjectForOpen}`
+                                        )
+                                    }}
+                                    className="self-end"
+                                >
+                                    Open
+                                </Button>
                             </div>
                         ) : null}
                     </div>
@@ -403,37 +411,21 @@ export function UploadRequirementsPage() {
                 }
                 right={
                     projectsList && projectsList.length > 1 ? (
-                        <div className="flex items-center gap-2">
-                            <div className="relative">
-                                <select
-                                    aria-label="Switch project"
-                                    className="appearance-none rounded-xl border border-[#2d3547] bg-(--landing-card) py-2 pl-3 pr-8 text-xs text-(--landing-text) transition-colors focus-visible:border-(--landing-primary)/50 focus-visible:ring-2 focus-visible:ring-(--landing-primary)/30 focus-visible:outline-none"
-                                    value={projectId}
-                                    onChange={(e) => {
-                                        const id = Number(e.target.value)
-                                        if (id) navigate(`${ROUTES.uploadRequirements}?projectId=${id}`)
-                                    }}
-                                >
-                                    {projectsList.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <svg
-                                    className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-(--landing-subtle)"
-                                    width="12"
-                                    height="12"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    aria-hidden="true"
-                                >
-                                    <polyline points="6 9 12 15 18 9" />
-                                </svg>
-                            </div>
-                        </div>
+                        <AppSelect
+                            id="switch-project"
+                            value={String(projectId)}
+                            onChange={(e) => {
+                                const id = Number(e.target.value)
+                                if (id)
+                                    navigate(
+                                        `${ROUTES.uploadRequirements}?projectId=${id}`
+                                    )
+                            }}
+                            options={projectsList.map((p) => ({
+                                value: p.id,
+                                label: p.name,
+                            }))}
+                        />
                     ) : (
                         <Badge className="text-xs">AI POWERED SESSION</Badge>
                     )
@@ -462,6 +454,16 @@ export function UploadRequirementsPage() {
                 cancelLabel="Keep Them"
                 onConfirm={() => void handleClearTestCases()}
                 onCancel={() => setConfirmClearCases(false)}
+            />
+
+            <ConfirmDialog
+                open={confirmDeleteTestCase !== null}
+                title={`Delete test case "${confirmDeleteTestCase?.title ?? ''}"?`}
+                description="This test case will be permanently deleted and cannot be recovered."
+                confirmLabel="Delete"
+                cancelLabel="Cancel"
+                onConfirm={() => void handleDeleteTestCase()}
+                onCancel={() => setConfirmDeleteTestCase(null)}
             />
 
             <div className="w-full">
@@ -542,6 +544,8 @@ export function UploadRequirementsPage() {
                                         onClick={() => {
                                             setEditingRequirement(null)
                                             setForm(emptyForm)
+                                            setHasSubmitted(false)
+                                            setTouchedFields(emptyTouched)
                                         }}
                                     >
                                         Cancel
@@ -635,7 +639,8 @@ export function UploadRequirementsPage() {
                                         <div
                                             key={requirement.id}
                                             className={`rounded-xl border p-4 transition-colors ${
-                                                selectedRequirementId === requirement.id
+                                                selectedRequirementId ===
+                                                requirement.id
                                                     ? 'border-(--landing-primary)/50 bg-(--landing-primary)/5'
                                                     : 'border-(--landing-border) bg-(--landing-background)/20'
                                             }`}
@@ -645,8 +650,12 @@ export function UploadRequirementsPage() {
                                                     type="button"
                                                     className="min-w-0 text-left"
                                                     onClick={() => {
-                                                        setSelectedRequirementId(requirement.id)
-                                                        handleEditRequirement(requirement)
+                                                        setSelectedRequirementId(
+                                                            requirement.id
+                                                        )
+                                                        handleEditRequirement(
+                                                            requirement
+                                                        )
                                                     }}
                                                 >
                                                     <h3 className="text-sm font-semibold text-(--landing-text)">
@@ -689,7 +698,8 @@ export function UploadRequirementsPage() {
                                             requirement.id ? (
                                                 <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-(--landing-primary)">
                                                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-(--landing-primary)" />
-                                                    Selected · Form populated above
+                                                    Selected · Form populated
+                                                    above
                                                 </div>
                                             ) : null}
                                         </div>
@@ -708,8 +718,10 @@ export function UploadRequirementsPage() {
                                 {testCases.length > 0 ? (
                                     <button
                                         type="button"
-                                        className="inline-flex items-center gap-1 text-xs text-(--landing-subtle) hover:text-red-300 transition-colors"
-                                        onClick={() => setConfirmClearCases(true)}
+                                        className="inline-flex items-center gap-1 text-xs text-(--landing-subtle) transition-colors hover:text-red-300"
+                                        onClick={() =>
+                                            setConfirmClearCases(true)
+                                        }
                                     >
                                         <LuX size={12} />
                                         Clear all
@@ -765,19 +777,35 @@ export function UploadRequirementsPage() {
                                                 <h3 className="text-sm font-semibold text-(--landing-text)">
                                                     {testCase.title}
                                                 </h3>
-                                                <AppBadge
-                                                    variant={testCaseVariant(
-                                                        testCase.type
-                                                    )}
-                                                    className={
-                                                        testCase.type ===
-                                                        'boundary'
-                                                            ? 'border-orange-500/25 bg-orange-500/10 text-orange-300'
-                                                            : undefined
-                                                    }
-                                                >
-                                                    {testCase.type}
-                                                </AppBadge>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <AppBadge
+                                                        variant={testCaseVariant(
+                                                            testCase.type
+                                                        )}
+                                                        className={
+                                                            testCase.type ===
+                                                            'boundary'
+                                                                ? 'border-orange-500/25 bg-orange-500/10 text-orange-300'
+                                                                : undefined
+                                                        }
+                                                    >
+                                                        {testCase.type}
+                                                    </AppBadge>
+                                                    <IconButton
+                                                        icon={
+                                                            <LuTrash2
+                                                                size={13}
+                                                            />
+                                                        }
+                                                        aria-label={`Delete test case: ${testCase.title}`}
+                                                        className="text-red-400/70 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
+                                                        onClick={() =>
+                                                            setConfirmDeleteTestCase(
+                                                                testCase
+                                                            )
+                                                        }
+                                                    />
+                                                </div>
                                             </div>
                                             <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-(--landing-muted)">
                                                 {testCase.steps.map(
