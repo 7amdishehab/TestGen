@@ -33,7 +33,6 @@ export function PromptTextarea({
         <div className={cn('flex flex-col gap-2', className)}>
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1">
-                    <span className="h-5 w-1 rounded-full bg-(--landing-primary)" />
                     <label
                         htmlFor={id}
                         className="text-sm font-medium text-(--landing-text)"
@@ -53,7 +52,7 @@ export function PromptTextarea({
                     'rounded-xl border bg-(--landing-background)/30 p-3 transition-colors',
                     error
                         ? 'border-red-400/70 focus-within:ring-2 focus-within:ring-red-400/50 focus-within:ring-offset-1 focus-within:ring-offset-(--landing-card)'
-                        : 'border-[#2d3547] focus-within:border-(--landing-primary)/50 focus-within:ring-2 focus-within:ring-(--landing-primary)/25 focus-within:ring-offset-1 focus-within:ring-offset-(--landing-card)'
+                        : 'border-(--landing-border) focus-within:border-(--landing-primary)/50 focus-within:ring-2 focus-within:ring-(--landing-primary)/25 focus-within:ring-offset-1 focus-within:ring-offset-(--landing-card)'
                 )}
             >
                 <textarea
@@ -61,7 +60,7 @@ export function PromptTextarea({
                     value={value}
                     onChange={(event) => onChange(event.target.value)}
                     placeholder={placeholder}
-                    rows={7}
+                    rows={6}
                     onBlur={onBlur}
                     aria-invalid={error ? 'true' : undefined}
                     aria-describedby={describedBy}
@@ -71,11 +70,11 @@ export function PromptTextarea({
                 <div className="mt-2 flex flex-col items-start justify-between border-t border-(--landing-border) pt-2 sm:flex-row sm:items-center">
                     <div
                         id={hintId}
-                        className="text-[11px] text-(--landing-subtle)"
+                        className="text-xs text-(--landing-subtle)"
                     >
                         {helperText ? helperText : null}
                     </div>
-                    <span className="rounded-lg border border-(--landing-border) bg-(--landing-card) px-2 py-1 text-[11px] text-(--landing-subtle)">
+                    <span className="rounded-lg border border-(--landing-border) bg-(--landing-card) px-2 py-1 text-xs text-(--landing-subtle)">
                         <span className="me-2 text-(--color-primary)">
                             {value.length}
                         </span>
@@ -85,7 +84,7 @@ export function PromptTextarea({
             </div>
 
             {error ? (
-                <p id={errorId} className="text-xs text-red-300">
+                <p id={errorId} className="text-xs text-(--fail)">
                     {error}
                 </p>
             ) : null}

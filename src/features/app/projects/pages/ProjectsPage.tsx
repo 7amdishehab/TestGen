@@ -69,29 +69,32 @@ export function ProjectsPage() {
     }, [])
 
     useEffect(() => {
-        void fetchProjects()
-    }, [fetchProjects])
+        let current = true
+        const timeout = window.setTimeout(
+            async () => {
+                const keyword = search.trim()
+                if (!keyword) {
+                    void fetchProjects()
+                    return
+                }
 
-    useEffect(() => {
-        const timeout = window.setTimeout(async () => {
-            const keyword = search.trim()
-            if (!keyword) {
-                void fetchProjects()
-                return
-            }
+                setIsLoading(true)
+                try {
+                    const data = await projectsApi.search(keyword)
+                    if (current) setProjects(data)
+                } catch (err) {
+                    showToast('error', getErrorMessage(err))
+                } finally {
+                    setIsLoading(false)
+                }
+            },
+            search ? 350 : 0
+        )
 
-            setIsLoading(true)
-            try {
-                const data = await projectsApi.search(keyword)
-                setProjects(data)
-            } catch (err) {
-                showToast('error', getErrorMessage(err))
-            } finally {
-                setIsLoading(false)
-            }
-        }, 350)
-
-        return () => window.clearTimeout(timeout)
+        return () => {
+            current = false
+            window.clearTimeout(timeout)
+        }
     }, [fetchProjects, search])
 
     const nameError = useMemo(() => {
@@ -195,7 +198,7 @@ export function ProjectsPage() {
         <div className="flex flex-col gap-8">
             <PageHeader
                 title="Projects"
-                subtitle="Create projects, find existing work, and open requirements for generation."
+                subtitle="Each project holds its own requirements and test cases."
                 right={
                     <>
                         <Button
@@ -204,7 +207,7 @@ export function ProjectsPage() {
                             leftIcon={<LuPlus size={16} />}
                             onClick={handleNewProject}
                         >
-                            New Project
+                            New project
                         </Button>
                     </>
                 }
@@ -231,7 +234,7 @@ export function ProjectsPage() {
                         onSubmit={handleSubmit}
                     >
                         <h2 className="text-sm font-semibold text-(--landing-text)">
-                            {editingProject ? 'Edit Project' : 'Create Project'}
+                            {editingProject ? 'Edit project' : 'New project'}
                         </h2>
                         <InlineField
                             ref={nameInputRef}
@@ -280,8 +283,8 @@ export function ProjectsPage() {
                                 {isSaving
                                     ? 'Saving...'
                                     : editingProject
-                                      ? 'Update'
-                                      : 'Create'}
+                                      ? 'Save changes'
+                                      : 'Create project'}
                             </Button>
                         </div>
                     </form>
@@ -314,7 +317,7 @@ export function ProjectsPage() {
                                 {[1, 2, 3].map((item) => (
                                     <div
                                         key={item}
-                                        className="rounded-[12px] border border-[#2d3547] p-4"
+                                        className="rounded-[12px] border border-(--landing-border) p-4"
                                     >
                                         <div className="flex items-center justify-between gap-4">
                                             <div className="w-2/3">
@@ -353,7 +356,7 @@ export function ProjectsPage() {
                                         className={`rounded-[12px] border p-4 transition-colors ${
                                             editingProject?.id === project.id
                                                 ? 'border-(--landing-primary)/50 bg-(--landing-primary)/5'
-                                                : 'border-[#2d3547] bg-(--landing-background)/20 hover:border-[#3d4a60]'
+                                                : 'border-(--landing-border) bg-(--landing-background)/20 hover:border-(--landing-secondary-border)'
                                         }`}
                                     >
                                         <div className="flex items-start justify-between gap-4">

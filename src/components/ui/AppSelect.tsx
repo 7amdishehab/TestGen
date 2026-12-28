@@ -44,7 +44,7 @@ export function AppSelect({
             {label ? (
                 <label
                     htmlFor={id}
-                    className="text-[11px] font-medium text-(--landing-subtle)"
+                    className="text-xs font-medium text-(--landing-subtle)"
                 >
                     {label}
                 </label>
@@ -67,7 +67,7 @@ export function AppSelect({
                         leftSlot ? 'pl-9' : 'pl-3',
                         error
                             ? 'border-red-400/70 focus:border-red-400/80 focus:ring-2 focus:ring-red-400/30 focus:ring-offset-1 focus:ring-offset-(--landing-card)'
-                            : 'border-[#2d3547] hover:border-[#3d4a60] focus:border-(--landing-primary)/50 focus:ring-2 focus:ring-(--landing-primary)/30 focus:ring-offset-1 focus:ring-offset-(--landing-card)',
+                            : 'border-(--landing-border) hover:border-(--landing-secondary-border) focus:border-(--landing-primary)/50 focus:ring-2 focus:ring-(--landing-primary)/30 focus:ring-offset-1 focus:ring-offset-(--landing-card)',
                         selectProps.disabled && 'cursor-not-allowed opacity-50'
                     )}
                 >
@@ -89,13 +89,13 @@ export function AppSelect({
             </div>
 
             {hint ? (
-                <p id={hintId} className="text-[11px] text-(--landing-subtle)">
+                <p id={hintId} className="text-xs text-(--landing-subtle)">
                     {hint}
                 </p>
             ) : null}
 
             {error ? (
-                <p id={errorId} className="text-xs text-red-300">
+                <p id={errorId} className="text-xs text-(--fail)">
                     {error}
                 </p>
             ) : null}

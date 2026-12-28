@@ -1,84 +1,140 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ROUTES } from '../constants/routes'
+import { AuthLayout } from '../features/auth/layouts/AuthLayout'
+import { HomePage } from '../features/landing/pages/HomePage'
 import { AppLayout } from '../layouts/AppLayout'
-import { AuthLayout } from '../layouts/AuthLayout'
-import { DashboardLayout } from '../layouts/DashboardLayout'
 import { MainLayout } from '../layouts/MainLayout'
-import { ForgotPasswordPage } from '../pages/auth/ForgotPasswordPage'
-import { ResetPasswordPage } from '../pages/auth/ResetPasswordPage'
-import { SignInPage } from '../pages/auth/SignInPage'
-import { SignUpPage } from '../pages/auth/SignUpPage'
-import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
-import { DashboardPage } from '../pages/app/DashboardPage'
-import { ExportPage } from '../pages/app/ExportPage'
-import { HomePage } from '../pages/app/HomePage'
-import { ProjectsPage } from '../pages/app/ProjectsPage'
-import { HowItWorksPage } from '../features/landing/pages/HowItWorksPage'
-import { SettingsPage } from '../pages/app/SettingsPage'
-import { UploadRequirementsPage } from '../pages/app/UploadRequirementsPage'
 import { RequireAuth } from './RequireAuth'
+
+const DashboardLayout = lazy(() =>
+    import('../layouts/DashboardLayout').then((m) => ({
+        default: m.DashboardLayout,
+    }))
+)
+const HowItWorksPage = lazy(() =>
+    import('../features/landing/pages/HowItWorksPage').then((m) => ({
+        default: m.HowItWorksPage,
+    }))
+)
+const SignInPage = lazy(() =>
+    import('../features/auth/pages/SignInPage').then((m) => ({
+        default: m.SignInPage,
+    }))
+)
+const SignUpPage = lazy(() =>
+    import('../features/auth/pages/SignUpPage').then((m) => ({
+        default: m.SignUpPage,
+    }))
+)
+const VerifyEmailPage = lazy(() =>
+    import('../features/auth/pages/VerifyEmailPage').then((m) => ({
+        default: m.VerifyEmailPage,
+    }))
+)
+const ForgotPasswordPage = lazy(() =>
+    import('../features/auth/pages/ForgotPasswordPage').then((m) => ({
+        default: m.ForgotPasswordPage,
+    }))
+)
+const ResetPasswordPage = lazy(() =>
+    import('../features/auth/pages/ResetPasswordPage').then((m) => ({
+        default: m.ResetPasswordPage,
+    }))
+)
+const DashboardPage = lazy(() =>
+    import('../features/app/dashboard/pages/DashboardPage').then((m) => ({
+        default: m.DashboardPage,
+    }))
+)
+const ProjectsPage = lazy(() =>
+    import('../features/app/projects/pages/ProjectsPage').then((m) => ({
+        default: m.ProjectsPage,
+    }))
+)
+const UploadRequirementsPage = lazy(() =>
+    import('../features/landing/pages/UploadRequirementsPage').then((m) => ({
+        default: m.UploadRequirementsPage,
+    }))
+)
+const ExportPage = lazy(() =>
+    import('../features/app/export/pages/ExportPage').then((m) => ({
+        default: m.ExportPage,
+    }))
+)
+const SettingsPage = lazy(() =>
+    import('../features/app/settings/pages/SettingsPage').then((m) => ({
+        default: m.SettingsPage,
+    }))
+)
 
 export function AppRouter() {
     return (
-        <Routes>
-            <Route element={<AuthLayout />}>
-                <Route path={ROUTES.signIn} element={<SignInPage />} />
-                <Route path={ROUTES.signUp} element={<SignUpPage />} />
-                <Route
-                    path={ROUTES.verifyEmail}
-                    element={<VerifyEmailPage />}
-                />
-                <Route
-                    path={ROUTES.forgotPassword}
-                    element={<ForgotPasswordPage />}
-                />
-                <Route
-                    path={ROUTES.resetPassword}
-                    element={<ResetPasswordPage />}
-                />
-            </Route>
-
-            <Route element={<AppLayout />}>
-                <Route element={<MainLayout />}>
+        <Suspense fallback={<div className="min-h-screen" />}>
+            <Routes>
+                <Route element={<AuthLayout />}>
+                    <Route path={ROUTES.signIn} element={<SignInPage />} />
+                    <Route path={ROUTES.signUp} element={<SignUpPage />} />
                     <Route
-                        path={ROUTES.howItWorks}
-                        element={<HowItWorksPage />}
+                        path={ROUTES.verifyEmail}
+                        element={<VerifyEmailPage />}
                     />
-
-                    {/* All main pages are public; auth will be enforced only on specific actions like generating test cases. */}
-                    <Route path={ROUTES.home} element={<HomePage />} />
+                    <Route
+                        path={ROUTES.forgotPassword}
+                        element={<ForgotPasswordPage />}
+                    />
+                    <Route
+                        path={ROUTES.resetPassword}
+                        element={<ResetPasswordPage />}
+                    />
                 </Route>
 
-                <Route element={<RequireAuth />}>
-                    <Route element={<DashboardLayout />}>
+                <Route element={<AppLayout />}>
+                    <Route element={<MainLayout />}>
+                        <Route path={ROUTES.home} element={<HomePage />} />
                         <Route
-                            path={ROUTES.dashboard}
-                            element={<DashboardPage />}
-                        />
-                        <Route
-                            path={ROUTES.projects}
-                            element={<ProjectsPage />}
-                        />
-                        <Route path={ROUTES.export} element={<ExportPage />} />
-                        <Route
-                            path={ROUTES.userProfile}
-                            element={<SettingsPage />}
-                        />
-                        <Route
-                            path={ROUTES.settings}
-                            element={
-                                <Navigate to={ROUTES.userProfile} replace />
-                            }
-                        />
-                        <Route
-                            path={ROUTES.uploadRequirements}
-                            element={<UploadRequirementsPage />}
+                            path={ROUTES.howItWorks}
+                            element={<HowItWorksPage />}
                         />
                     </Route>
-                </Route>
-            </Route>
 
-            <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
-        </Routes>
+                    <Route element={<RequireAuth />}>
+                        <Route element={<DashboardLayout />}>
+                            <Route
+                                path={ROUTES.dashboard}
+                                element={<DashboardPage />}
+                            />
+                            <Route
+                                path={ROUTES.projects}
+                                element={<ProjectsPage />}
+                            />
+                            <Route
+                                path={ROUTES.uploadRequirements}
+                                element={<UploadRequirementsPage />}
+                            />
+                            <Route
+                                path={ROUTES.export}
+                                element={<ExportPage />}
+                            />
+                            <Route
+                                path={ROUTES.userProfile}
+                                element={<SettingsPage />}
+                            />
+                            <Route
+                                path={ROUTES.settings}
+                                element={
+                                    <Navigate to={ROUTES.userProfile} replace />
+                                }
+                            />
+                        </Route>
+                    </Route>
+                </Route>
+
+                <Route
+                    path="*"
+                    element={<Navigate to={ROUTES.home} replace />}
+                />
+            </Routes>
+        </Suspense>
     )
 }

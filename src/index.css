@@ -1,34 +1,46 @@
 @import 'tailwindcss';
 
 :root {
-    --color-primary: #00d4aa;
-    --color-background: #0b0e14;
-    --color-card: #1e2128;
-    --color-input: #13161d;
-    --color-border: #323743;
-    --color-text: #f3f4f6;
-    --color-muted: #bdc1ca;
+    /* A marked-up requirement: cool paper, ink, cobalt pen, highlighters. */
+    --paper: #eef1f7;
+    --sheet: #ffffff;
+    --ink: #141b34;
+    --ink-2: #46506e;
+    --ink-3: #626c89;
+    --line: #d5dbe9;
+    --line-strong: #a9b3cc;
+    --pen: #2447c8;
+
+    --mark-pass: #c9efd6;
+    --mark-fail: #ffd5d0;
+    --mark-edge: #ffe58a;
+    --pass: #146c3c;
+    --fail: #b3261e;
+    --edge: #7a5200;
+
+    --color-primary: var(--pen);
+    --color-background: var(--paper);
+    --color-card: var(--sheet);
+    --color-input: var(--sheet);
+    --color-border: var(--line);
+    --color-text: var(--ink);
+    --color-muted: var(--ink-2);
 
     --font-body:
-        Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
-        Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji';
-    --font-title:
-        Poppins, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto,
-        Helvetica, Arial, 'Apple Color Emoji', 'Segoe UI Emoji';
+        'Schibsted Grotesk Variable', ui-sans-serif, system-ui, -apple-system,
+        'Segoe UI', Roboto, Helvetica, Arial;
+    --font-title: var(--font-body);
 
-    /* Landing tokens (kept separate from auth tokens) */
-    --landing-primary: #00d4aa;
-    --landing-background: #0b0e14;
-    /* --landing-card: #13161d; */
-    --landing-card: #151b23;
-    --landing-border: #1f293780;
-    --landing-text: #ffffff;
-    --landing-muted: #9ca3af;
-    --landing-subtle: #6b7280;
-    --landing-secondary-border: #374151;
-    --landing-secondary-bg: #1c212b;
-    --landing-navbar-bg: rgba(11, 14, 20, 0.7);
-    --landing-shadow: 0px 0px 15px 0px #06b6d426;
+    --landing-primary: var(--pen);
+    --landing-background: var(--paper);
+    --landing-card: var(--sheet);
+    --landing-border: var(--line);
+    --landing-text: var(--ink);
+    --landing-muted: var(--ink-2);
+    --landing-subtle: var(--ink-3);
+    --landing-secondary-border: var(--line-strong);
+    --landing-secondary-bg: var(--sheet);
+    --landing-navbar-bg: var(--paper);
 }
 
 @layer base {
@@ -39,7 +51,7 @@
 
     body {
         font-family: var(--font-body);
-        font-size: 14px;
+        font-size: 15px;
         line-height: 1.5;
         color: var(--color-text);
         background: var(--color-background);
@@ -92,4 +104,21 @@
 
 button {
     cursor: pointer;
+}
+
+.mark {
+    border-radius: 3px;
+    padding: 0.08em 0.18em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    color: var(--ink);
+}
+.mark-positive {
+    background: var(--mark-pass);
+}
+.mark-negative {
+    background: var(--mark-fail);
+}
+.mark-boundary {
+    background: var(--mark-edge);
 }

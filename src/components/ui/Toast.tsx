@@ -26,15 +26,15 @@ const variantConfig: Record<
 > = {
     success: {
         classes:
-            'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
+            'border-emerald-500/30 bg-emerald-500/10 text-(--pass)',
         Icon: LuCircleCheck,
     },
     error: {
-        classes: 'border-red-500/30 bg-red-500/10 text-red-200',
+        classes: 'border-red-500/30 bg-red-500/10 text-(--fail)',
         Icon: LuCircleX,
     },
     warning: {
-        classes: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-200',
+        classes: 'border-yellow-500/30 bg-yellow-500/10 text-(--edge)',
         Icon: LuTriangleAlert,
     },
     loading: {

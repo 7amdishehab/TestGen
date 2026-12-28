@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiMail } from 'react-icons/fi'
 import { ROUTES } from '../../../constants/routes'
 import { authApi } from '../../../lib/apiClient'
@@ -24,6 +24,8 @@ export function SignInPage() {
     const passwordId = useId()
     const rememberId = useId()
     const navigate = useNavigate()
+    const { state } = useLocation()
+    const returnTo = (state as { from?: string } | null)?.from
     const { login } = useAuth()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -60,7 +62,7 @@ export function SignInPage() {
             login(data)
             setErrors({})
             setSubmitAttempted(false)
-            navigate(ROUTES.dashboard)
+            navigate(returnTo ?? ROUTES.dashboard, { replace: true })
         } catch (err) {
             const message =
                 err instanceof Error ? err.message : 'Invalid email or password'
@@ -133,7 +135,7 @@ export function SignInPage() {
         <AuthCard
             ariaLabel="Sign in"
             title="Welcome back"
-            subtitle="Enter your credentials to access your dashboard"
+            subtitle="Sign in to open your projects."
             footer={
                 <>
                     Don&apos;t have an account?{' '}
@@ -155,10 +157,11 @@ export function SignInPage() {
                     value={email}
                     onChange={(event) => {
                         setEmail(event.target.value)
-                        if (errors.email) setErrors((e) => ({ ...e, email: undefined }))
+                        if (errors.email)
+                            setErrors((e) => ({ ...e, email: undefined }))
                     }}
                     autoComplete="email"
-                    placeholder="name@gmail.com"
+                    placeholder="name@example.com"
                     required
                     icon={<FiMail size={18} />}
                     error={errors.email}
@@ -171,7 +174,8 @@ export function SignInPage() {
                     value={password}
                     onChange={(event) => {
                         setPassword(event.target.value)
-                        if (errors.password) setErrors((e) => ({ ...e, password: undefined }))
+                        if (errors.password)
+                            setErrors((e) => ({ ...e, password: undefined }))
                     }}
                     autoComplete="current-password"
                     placeholder="••••••••"
@@ -211,7 +215,10 @@ export function SignInPage() {
                             onChange={(event) => {
                                 setVerificationCode(event.target.value)
                                 if (errors.verificationCode)
-                                    setErrors((e) => ({ ...e, verificationCode: undefined }))
+                                    setErrors((e) => ({
+                                        ...e,
+                                        verificationCode: undefined,
+                                    }))
                             }}
                             autoComplete="one-time-code"
                             placeholder="Enter email code"

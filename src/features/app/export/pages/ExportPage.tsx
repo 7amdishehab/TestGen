@@ -78,15 +78,7 @@ export function ExportPage() {
 
     // Derive validation state
     const missingProject = !selectedProjectId
-    const missingRequirement =
-        scope === 'requirement' && !selectedRequirementId
-    const canExport = !missingProject && !missingRequirement
-
-    function getValidationMessage(): string | null {
-        if (missingProject) return null // shown as inline hint
-        if (missingRequirement) return null
-        return null
-    }
+    const missingRequirement = scope === 'requirement' && !selectedRequirementId
 
     // Visible hint text shown below the form
     const exportHint = missingProject
@@ -100,16 +92,14 @@ export function ExportPage() {
         if (missingProject) {
             setToast({
                 variant: 'warning',
-                message:
-                    'Please select a project before exporting.',
+                message: 'Please select a project before exporting.',
             })
             return
         }
         if (missingRequirement) {
             setToast({
                 variant: 'warning',
-                message:
-                    'You selected "Selected Requirement" scope — please choose a requirement to export.',
+                message: 'Choose a requirement to export.',
             })
             return
         }
@@ -131,7 +121,7 @@ export function ExportPage() {
 
             setToast({
                 variant: 'success',
-                message: 'Export generated successfully',
+                message: 'File downloaded',
             })
         } catch (err) {
             setToast({
@@ -149,19 +139,8 @@ export function ExportPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title="Export Center"
-                subtitle="Generate downloadable files from project requirements and saved test cases"
-                right={
-                    <Button
-                        as="link"
-                        to={ROUTES.howItWorks}
-                        variant="secondary"
-                        size="sm"
-                        leftIcon={<LuBookOpen size={16} />}
-                    >
-                        Documentation
-                    </Button>
-                }
+                title="Export"
+                subtitle="Download saved test cases for a project or a single requirement."
             />
 
             {toast ? (
@@ -170,7 +149,7 @@ export function ExportPage() {
 
             <section className="flex flex-col gap-4">
                 <h2 className="text-sm font-semibold text-(--landing-text)">
-                    Export Data
+                    What to export
                 </h2>
 
                 <AppCard className="p-5">
@@ -201,18 +180,17 @@ export function ExportPage() {
                             onChange={(event) =>
                                 setScope(
                                     event.target.value as
-                                        | 'project'
-                                        | 'requirement'
+                                        'project' | 'requirement'
                                 )
                             }
                             options={[
                                 {
                                     value: 'project',
-                                    label: 'Entire Project',
+                                    label: 'Whole project',
                                 },
                                 {
                                     value: 'requirement',
-                                    label: 'Selected Requirement',
+                                    label: 'One requirement',
                                 },
                             ]}
                         />
@@ -252,18 +230,18 @@ export function ExportPage() {
 
                     {/* Validation banners */}
                     {missingProject ? (
-                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-amber-300">
+                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-(--edge)">
                             <LuInfo
                                 size={15}
                                 className="mt-0.5 shrink-0"
                                 aria-hidden="true"
                             />
                             <span>
-                                Select a project to enable export actions.
+                                Select a project to download its test cases.
                             </span>
                         </div>
                     ) : missingRequirement ? (
-                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-amber-300">
+                        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 text-sm text-(--edge)">
                             <LuInfo
                                 size={15}
                                 className="mt-0.5 shrink-0"
@@ -284,14 +262,14 @@ export function ExportPage() {
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <AppCard className="flex flex-col justify-between gap-6">
                         <div>
-                            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-(--pass)">
                                 <RiFileExcel2Line
                                     size={18}
                                     aria-hidden="true"
                                 />
                             </div>
                             <h3 className="text-sm font-semibold text-(--landing-text)">
-                                Export to Excel
+                                Excel sheet
                             </h3>
                             <p className="mt-2 text-xs text-(--landing-muted)">
                                 Download saved test cases for the selected
@@ -303,24 +281,24 @@ export function ExportPage() {
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                className="text-emerald-300"
+                                className="text-(--pass)"
                                 disabled={isExporting !== null}
                                 onClick={() => void handleExport('excel')}
                             >
                                 {isExporting === 'excel'
-                                    ? 'Generating...'
-                                    : 'Generate XLSX'}
+                                    ? 'Preparing file…'
+                                    : 'Download Excel'}
                             </Button>
                         </div>
                     </AppCard>
 
                     <AppCard className="flex flex-col justify-between gap-6">
                         <div>
-                            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+                            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-(--fail)">
                                 <FiFileText size={18} aria-hidden="true" />
                             </div>
                             <h3 className="text-sm font-semibold text-(--landing-text)">
-                                Export to PDF / Word
+                                PDF or Word report
                             </h3>
                             <p className="mt-2 text-xs text-(--landing-muted)">
                                 Generate a project report with requirement
@@ -332,24 +310,24 @@ export function ExportPage() {
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                className="text-sky-300"
+                                className="text-(--landing-primary)"
                                 disabled={isExporting !== null}
                                 onClick={() => void handleExport('word')}
                             >
                                 {isExporting === 'word'
-                                    ? 'Generating...'
-                                    : 'Generate Word'}
+                                    ? 'Preparing file…'
+                                    : 'Download Word'}
                             </Button>
                             <Button
                                 variant="secondary"
                                 size="sm"
-                                className="text-red-300"
+                                className="text-(--fail)"
                                 disabled={isExporting !== null}
                                 onClick={() => void handleExport('pdf')}
                             >
                                 {isExporting === 'pdf'
-                                    ? 'Generating...'
-                                    : 'Generate PDF'}
+                                    ? 'Preparing file…'
+                                    : 'Download PDF'}
                             </Button>
                         </div>
                     </AppCard>

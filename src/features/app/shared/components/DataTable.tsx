@@ -31,7 +31,7 @@ export function DataTable<Row>({
             <div className="w-full overflow-x-auto">
                 <table className="w-full min-w-[720px] border-collapse text-left">
                     <thead>
-                        <tr className="border-b border-(--landing-border) text-[11px] tracking-wider text-(--landing-subtle) uppercase">
+                        <tr className="border-b border-(--landing-border) text-xs tracking-wider text-(--landing-subtle) uppercase">
                             {columns.map((col) => (
                                 <th
                                     key={col.key}

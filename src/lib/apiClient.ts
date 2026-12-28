@@ -7,7 +7,7 @@ import type {
     SavedTestCase,
     UserProfile,
 } from '../types'
-import { clearStoredAuthToken, getStoredAuthToken } from '../services/storage'
+import { expireSession, getStoredAuthToken } from '../services/storage'
 
 const env = import.meta.env as Record<string, string | undefined>
 const RAW_BASE_URL =
@@ -133,7 +133,7 @@ async function apiRequest<T>(
 
     if (!response.ok) {
         if (response.status === 401 && !options.skipAuth) {
-            clearStoredAuthToken()
+            expireSession()
         }
 
         throw new ApiRequestError(
@@ -156,7 +156,7 @@ async function downloadRequest(endpoint: string, fallbackName: string) {
     if (!response.ok) {
         const data = await readResponse(response)
         if (response.status === 401) {
-            clearStoredAuthToken()
+            expireSession()
         }
         throw new ApiRequestError(
             response.status === 401

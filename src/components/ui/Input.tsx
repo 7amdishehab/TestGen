@@ -66,7 +66,7 @@ export function Input({
                     'flex items-center gap-3 rounded-[10px] border bg-(--color-input) px-4 py-3 transition-colors',
                     showFieldError
                         ? 'border-red-400/70 focus-within:border-red-400/80 focus-within:ring-2 focus-within:ring-red-400/30 focus-within:ring-offset-1 focus-within:ring-offset-(--color-card)'
-                        : 'border-[#3d4252] focus-within:border-(--color-primary)/60 focus-within:ring-2 focus-within:ring-(--color-primary)/20 focus-within:ring-offset-1 focus-within:ring-offset-(--color-card)',
+                        : 'border-(--landing-border) focus-within:border-(--color-primary)/60 focus-within:ring-2 focus-within:ring-(--color-primary)/20 focus-within:ring-offset-1 focus-within:ring-offset-(--color-card)',
                     className
                 )}
             >
@@ -103,7 +103,7 @@ export function Input({
             ) : null}
 
             {showFieldError ? (
-                <p id={errorId} className="text-xs text-red-300">
+                <p id={errorId} className="text-xs text-(--fail)">
                     {error}
                 </p>
             ) : null}

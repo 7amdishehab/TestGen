@@ -99,7 +99,7 @@ export function VerifyEmailPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
-                    placeholder="name@gmail.com"
+                    placeholder="name@example.com"
                     required
                     icon={<FiMail size={18} />}
                     error={errors.email}

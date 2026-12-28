@@ -1,11 +1,10 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FiArrowRight, FiMail, FiUser } from 'react-icons/fi'
+import { FiMail, FiUser } from 'react-icons/fi'
 import { ROUTES } from '../../../constants/routes'
 import { authApi } from '../../../lib/apiClient'
 import { Toast } from '../../../components/ui/Toast'
 import { AuthCard } from '../components/AuthCard'
-import { CheckboxField } from '../components/CheckboxField'
 import { InputField } from '../components/InputField'
 import { PasswordField } from '../components/PasswordField'
 import { PrimaryButton } from '../components/PrimaryButton'
@@ -27,7 +26,6 @@ export function SignUpPage() {
     const jobDescriptionId = useId()
     const passwordId = useId()
     const confirmPasswordId = useId()
-    const termsId = useId()
     const navigate = useNavigate()
     const [username, setUsername] = useState('')
     const [email, setEmail] = useState('')
@@ -62,7 +60,7 @@ export function SignUpPage() {
             nextErrors.email = 'Enter a valid email address'
         }
         if (!sanitizedJobDescription) {
-            nextErrors.jobDescription = 'Job description is required'
+            nextErrors.jobDescription = 'Job title is required'
         }
         if (!password) {
             nextErrors.password = 'Password is required'
@@ -104,7 +102,7 @@ export function SignUpPage() {
         <AuthCard
             ariaLabel="Create account"
             title="Create an account"
-            subtitle="Enter your details below to get started with your 14-day free trial."
+            subtitle="We’ll email you a code to confirm the address."
             footer={
                 <>
                     Already have an account?{' '}
@@ -149,7 +147,7 @@ export function SignUpPage() {
                             setErrors((e) => ({ ...e, email: undefined }))
                     }}
                     autoComplete="email"
-                    placeholder="name@gmail.com"
+                    placeholder="name@example.com"
                     required
                     icon={<FiMail size={18} />}
                     error={errors.email}
@@ -159,7 +157,7 @@ export function SignUpPage() {
                 <InputField
                     id={jobDescriptionId}
                     name="jobDescription"
-                    label="Job Description"
+                    label="Job title"
                     type="text"
                     value={jobDescription}
                     onChange={(event) => {
@@ -171,7 +169,7 @@ export function SignUpPage() {
                             }))
                     }}
                     autoComplete="organization-title"
-                    placeholder="Job Description"
+                    placeholder="Job title"
                     required
                     icon={<FiUser size={18} />}
                     error={errors.jobDescription}
@@ -215,34 +213,10 @@ export function SignUpPage() {
                     showError={submitAttempted}
                 />
 
-                <CheckboxField id={termsId} name="terms" required>
-                    <div className="text-[12px]">
-                        By clicking &quot;Create Account&quot;, I agree to the{' '}
-                        <a
-                            href="#"
-                            className="font-medium text-(--color-primary) hover:underline focus-visible:ring-2 focus-visible:ring-(--color-primary) focus-visible:ring-offset-2 focus-visible:ring-offset-(--color-card) focus-visible:outline-none"
-                        >
-                            Terms of Service
-                        </a>{' '}
-                        and{' '}
-                        <a
-                            href="#"
-                            className="font-medium text-(--color-primary) hover:underline focus-visible:ring-2 focus-visible:ring-(--color-primary) focus-visible:ring-offset-2 focus-visible:ring-offset-(--color-card) focus-visible:outline-none"
-                        >
-                            Privacy Policy
-                        </a>
-                        .
-                    </div>
-                </CheckboxField>
-
                 {error ? <Toast variant="error">{error}</Toast> : null}
 
-                <PrimaryButton
-                    type="submit"
-                    disabled={isLoading}
-                    rightIcon={<FiArrowRight size={18} />}
-                >
-                    {isLoading ? 'Creating Account...' : 'Create Account'}
+                <PrimaryButton type="submit" disabled={isLoading}>
+                    {isLoading ? 'Creating account…' : 'Create account'}
                 </PrimaryButton>
             </form>
         </AuthCard>

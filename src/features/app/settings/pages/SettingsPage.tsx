@@ -6,6 +6,7 @@ import { MotionReveal } from '../../../landing/components/MotionReveal'
 import { Skeleton } from '../../../../components/ui/Skeleton'
 import { useAuth } from '../../../../hooks/useAuth'
 import { useEffect, useState } from 'react'
+import { activityLabel } from '../../../../constants/activity'
 import { authApi } from '../../../../lib/apiClient'
 import type { ActivityItem, UserProfile } from '../../../../types'
 import { Toast } from '../../../../components/ui/Toast'
@@ -18,9 +19,9 @@ function activityIcon(type: string) {
 }
 
 function activityIconClass(type: string) {
-    if (type === 'TESTCASE_GENERATED') return 'text-teal-300'
-    if (type === 'ADDED_REQUIREMENT') return 'text-blue-300'
-    return 'text-violet-300'
+    if (type === 'TESTCASE_GENERATED') return 'text-(--landing-primary)'
+    if (type === 'ADDED_REQUIREMENT') return 'text-(--landing-primary)'
+    return 'text-(--landing-primary)'
 }
 
 function formatActivityTime(activity: ActivityItem) {
@@ -143,7 +144,7 @@ export function SettingsPage() {
                                                 value:
                                                     apiProfile?.testcasesCount ??
                                                     0,
-                                                label: 'Test Cases Generated',
+                                                label: 'Test cases',
                                             },
                                             {
                                                 value:
@@ -153,7 +154,7 @@ export function SettingsPage() {
                                             },
                                             {
                                                 value: `${apiProfile?.generationSuccessRate ?? 0}%`,
-                                                label: 'Generation Success Rate',
+                                                label: 'Successful runs',
                                             },
                                         ].map((stat) => (
                                             <div key={stat.label}>
@@ -190,7 +191,7 @@ export function SettingsPage() {
                     <AppCard>
                         <div className="flex flex-col gap-5">
                             <h2 className="text-sm font-semibold text-(--landing-text)">
-                                Recent Test Generation Activity
+                                Recent activity
                             </h2>
 
                             {isLoading ? (
@@ -242,11 +243,10 @@ export function SettingsPage() {
                                                     </div>
 
                                                     <div className="min-w-0">
-                                                        <div className="text-sm font-medium capitalize text-(--landing-text)">
-                                                            {activity.type
-                                                                .toLowerCase()
-                                                                .split('_')
-                                                                .join(' ')}
+                                                        <div className="text-sm font-medium text-(--landing-text)">
+                                                            {activityLabel(
+                                                                activity.type
+                                                            )}
                                                         </div>
                                                         <div className="mt-1 text-xs text-(--landing-muted)">
                                                             {activity.name}

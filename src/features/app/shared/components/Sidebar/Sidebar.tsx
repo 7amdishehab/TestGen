@@ -82,28 +82,33 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
                 <SidebarNavItem
                     to={ROUTES.export}
                     icon={<LuFileDown size={18} />}
-                    label="Exports"
+                    label="Export"
                     onNavigate={onMobileClose}
                 />
                 <SidebarNavItem
                     to={ROUTES.userProfile}
                     icon={<LuUser size={18} />}
-                    label="User Profile"
+                    label="Profile"
                     onNavigate={onMobileClose}
                 />
             </nav>
 
             <div className="mt-auto">
-                <div className="rounded-[16px] border border-[#2d3547] bg-(--landing-card) p-4">
+                <div className="rounded-[16px] border border-(--landing-border) bg-(--landing-card) p-4">
                     <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#2d3547] bg-(--landing-background)/40 text-sm font-bold text-(--landing-primary) uppercase">
-                                {(user?.username ?? user?.email ?? 'T').slice(0, 1)}
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-(--landing-border) bg-(--landing-background)/40 text-sm font-bold text-(--landing-primary) uppercase">
+                                {(user?.username ?? user?.email ?? 'T').slice(
+                                    0,
+                                    1
+                                )}
                             </div>
 
                             <div className="min-w-0">
                                 <div className="truncate text-sm font-semibold text-(--landing-text)">
-                                    {user?.username ?? user?.email ?? 'TestGen User'}
+                                    {user?.username ??
+                                        user?.email ??
+                                        'TestGen User'}
                                 </div>
                                 <div className="truncate text-xs text-(--landing-subtle)">
                                     {user?.email ?? user?.role ?? 'Customer'}
@@ -113,7 +118,7 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
 
                         <button
                             type="button"
-                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#2d3547] bg-(--landing-background)/20 text-(--landing-muted) transition-colors hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-(--landing-border) bg-(--landing-background)/20 text-(--landing-muted) transition-colors hover:border-red-500/30 hover:bg-red-500/10 hover:text-(--fail)"
                             aria-label="Sign out"
                             title="Sign out"
                             disabled={isLoggingOut}

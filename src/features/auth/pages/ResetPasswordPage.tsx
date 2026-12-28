@@ -87,7 +87,7 @@ export function ResetPasswordPage() {
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     autoComplete="email"
-                    placeholder="name@gmail.com"
+                    placeholder="name@example.com"
                     required
                     icon={<FiMail size={18} />}
                 />

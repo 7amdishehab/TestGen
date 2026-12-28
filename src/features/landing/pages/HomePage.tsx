@@ -1,30 +1,86 @@
-import { DotLottieReact } from '@lottiefiles/dotlottie-react'
-import { CTASection } from '../components/CTASection'
-import { FeaturesSection } from '../components/FeaturesSection'
-import { Hero } from '../components/Hero'
-import { ProcessSection } from '../components/ProcessSection'
-import { TrustedCompanies } from '../components/TrustedCompanies'
+import { ROUTES } from '../../../constants/routes'
+import { useAuth } from '../../../hooks/useAuth'
+import { Button } from '../components/Button'
+import { Container } from '../components/Container'
+import { RequirementExample } from '../components/RequirementExample'
+
+const facts = [
+    {
+        title: 'Every case has a type',
+        body: 'Positive, negative or boundary, so gaps in coverage are easy to spot.',
+    },
+    {
+        title: 'Steps and expected result',
+        body: 'Each case is written out in full. Delete the ones you don’t need and generate again.',
+    },
+    {
+        title: 'Files your team already uses',
+        body: 'Download a whole project or one requirement as Excel, Word or PDF.',
+    },
+]
 
 export function HomePage() {
+    const { isAuthenticated } = useAuth()
+    const start = isAuthenticated ? ROUTES.projects : ROUTES.signUp
+    const startLabel = isAuthenticated ? 'Open projects' : 'Create an account'
+
     return (
         <>
-            <div
-                aria-hidden="true"
-                className="pointer-events-none fixed -right-5 -bottom-10 z-40 hidden h-65 w-55 translate-x-8 opacity-95 xl:block"
-            >
-                <DotLottieReact
-                    src="https://lottie.host/5a92f457-0e85-4fc2-9d05-6066c20e0618/K7eWdt7Cof.lottie"
-                    loop
-                    autoplay
-                    style={{ width: '100%', height: '100%' }}
-                />
-            </div>
+            <Container className="pt-28 pb-16 sm:pt-36 sm:pb-24">
+                <h1 className="max-w-4xl text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.02] font-bold tracking-[-0.035em] text-balance">
+                    Write the requirement. Get the test cases.
+                </h1>
+                <p className="mt-6 max-w-[56ch] text-lg text-(--landing-muted) sm:text-xl">
+                    TestGen reads a user story and drafts the cases that prove
+                    it works, the ones that should fail, and the ones right on
+                    the limit.
+                </p>
+                <div className="mt-8 flex flex-wrap gap-3">
+                    <Button as="link" to={start} size="lg">
+                        {startLabel}
+                    </Button>
+                    <Button
+                        as="link"
+                        to={ROUTES.howItWorks}
+                        variant="secondary"
+                        size="lg"
+                    >
+                        How it works
+                    </Button>
+                </div>
 
-            <Hero />
-            <TrustedCompanies />
-            <FeaturesSection />
-            <ProcessSection />
-            <CTASection />
+                <div className="mt-14 sm:mt-20">
+                    <RequirementExample />
+                </div>
+            </Container>
+
+            <section className="bg-(--landing-card)">
+                <Container className="py-16 sm:py-24">
+                    <h2 className="max-w-2xl text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+                        From the first story to the file you hand over
+                    </h2>
+                    <img
+                        src="/app-requirements.webp"
+                        alt="A TestGen project: requirements on the left, the generated test cases for one of them on the right"
+                        width={1440}
+                        height={900}
+                        loading="lazy"
+                        className="mt-10 h-auto w-full rounded-lg border border-(--landing-border)"
+                    />
+                    <dl className="mt-12 grid gap-8 md:grid-cols-3">
+                        {facts.map((fact) => (
+                            <div key={fact.title}>
+                                <dt className="text-lg font-semibold">
+                                    {fact.title}
+                                </dt>
+                                <dd className="mt-2 text-(--landing-muted)">
+                                    {fact.body}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </Container>
+            </section>
         </>
     )
 }

@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Badge } from '../components/Badge'
 import { Button } from '../components/Button'
 import { InlineField } from '../components/InlineField'
 import { PromptTextarea } from '../components/PromptTextarea'
 import { ROUTES } from '../../../constants/routes'
-import { CiCircleAlert } from 'react-icons/ci'
-import { BsStars } from 'react-icons/bs'
 import { LuClipboardList, LuPencil, LuTrash2, LuX } from 'react-icons/lu'
 import { PageHeader } from '../../app/shared/components/PageHeader'
 import { AppCard } from '../../app/shared/components/AppCard'
-import { AppBadge } from '../../app/shared/components/AppBadge'
 import { IconButton } from '../../app/shared/components/IconButton'
 import { Toast } from '../../../components/ui/Toast'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
@@ -48,16 +44,21 @@ function getErrorMessage(err: unknown) {
     return err instanceof Error ? err.message : 'Something went wrong'
 }
 
-function testCaseVariant(type: SavedTestCase['type']) {
-    if (type === 'positive') return 'success'
-    if (type === 'negative') return 'danger'
-    return 'neutral'
+const caseTypeLabels: Record<SavedTestCase['type'], string> = {
+    positive: 'Positive',
+    negative: 'Negative',
+    boundary: 'Boundary',
 }
 
 export function UploadRequirementsPage() {
     const [searchParams] = useSearchParams()
+    const projectId = Number(searchParams.get('projectId')) || 0
+    // A fresh page per project: no form or list carries over on a switch.
+    return <ProjectRequirements key={projectId} projectId={projectId} />
+}
+
+function ProjectRequirements({ projectId }: { projectId: number }) {
     const navigate = useNavigate()
-    const projectId = Number(searchParams.get('projectId'))
     const [project, setProject] = useState<Project | null>(null)
     const [projectsList, setProjectsList] = useState<Project[] | null>(null)
     const [selectedProjectForOpen, setSelectedProjectForOpen] = useState<
@@ -71,7 +72,7 @@ export function UploadRequirementsPage() {
     const [form, setForm] = useState<RequirementForm>(emptyForm)
     const [editingRequirement, setEditingRequirement] =
         useState<Requirement | null>(null)
-    const [isLoading, setIsLoading] = useState(false)
+    const [isLoading, setIsLoading] = useState(projectId > 0)
     const [isSaving, setIsSaving] = useState(false)
     const [isGenerating, setIsGenerating] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -109,58 +110,44 @@ export function UploadRequirementsPage() {
 
     const userStoryError = useMemo(() => {
         if (!projectId) return null
-        if (!form.userStory.trim()) return 'Requirement user story is required'
+        if (!form.userStory.trim()) return 'User story is required'
         if (form.userStory.trim().length < 30)
-            return 'Requirement prompt must be at least 30 characters'
+            return 'User story must be at least 30 characters'
         if (form.userStory.trim().length > 500)
-            return 'Requirement prompt cannot exceed 500 characters'
+            return 'User story cannot exceed 500 characters'
         return null
     }, [form.userStory, projectId])
 
     const showTitleError = hasSubmitted || touchedFields.title
     const showUserStoryError = hasSubmitted || touchedFields.userStory
 
-    const loadTestCases = useCallback(async (requirementId: number) => {
-        try {
-            const data = await requirementsApi.fetchTestCases(requirementId)
-            setTestCases(data)
-        } catch (err) {
-            const message = getErrorMessage(err)
-            setToast({ variant: 'error', message })
-        }
-    }, [])
-
-    const loadProject = useCallback(async () => {
-        if (!projectId) return
-
-        setIsLoading(true)
-        setError(null)
-        try {
-            const [projectData, requirementsData] = await Promise.all([
-                projectsApi.fetchOne(projectId),
-                requirementsApi.fetchAll(projectId),
-            ])
-            setProject(projectData)
-            setRequirements(requirementsData)
-            const nextRequirementId = requirementsData[0]?.id ?? null
-            setSelectedRequirementId(nextRequirementId)
-            if (nextRequirementId) {
-                await loadTestCases(nextRequirementId)
-            } else {
-                setTestCases([])
-            }
-        } catch (err) {
-            const message = getErrorMessage(err)
-            setError(message)
-            setToast({ variant: 'error', message })
-        } finally {
-            setIsLoading(false)
-        }
-    }, [loadTestCases, projectId])
-
     useEffect(() => {
+        if (!projectId) return
+        let current = true
+
+        async function loadProject() {
+            try {
+                const [projectData, requirementsData] = await Promise.all([
+                    projectsApi.fetchOne(projectId),
+                    requirementsApi.fetchAll(projectId),
+                ])
+                if (!current) return
+                setProject(projectData)
+                setRequirements(requirementsData)
+                setSelectedRequirementId(requirementsData[0]?.id ?? null)
+            } catch (err) {
+                if (current) setError(getErrorMessage(err))
+            } finally {
+                if (current) setIsLoading(false)
+            }
+        }
+
         void loadProject()
-    }, [loadProject])
+
+        return () => {
+            current = false
+        }
+    }, [projectId])
 
     useEffect(() => {
         // Load available projects for the quick selector and header switcher
@@ -180,24 +167,52 @@ export function UploadRequirementsPage() {
     }, [projectId])
 
     useEffect(() => {
-        if (selectedRequirementId) {
-            void loadTestCases(selectedRequirementId)
-        } else {
-            setTestCases([])
+        let current = true
+
+        async function loadTestCases() {
+            if (!selectedRequirementId) {
+                setTestCases([])
+                return
+            }
+            try {
+                const data = await requirementsApi.fetchTestCases(
+                    selectedRequirementId
+                )
+                if (current) setTestCases(data)
+            } catch (err) {
+                if (current) {
+                    setTestCases([])
+                    setToast({
+                        variant: 'error',
+                        message: getErrorMessage(err),
+                    })
+                }
+            }
         }
-    }, [loadTestCases, selectedRequirementId])
+
+        void loadTestCases()
+
+        return () => {
+            current = false
+        }
+    }, [selectedRequirementId])
 
     const formError = useMemo(() => {
         if (!projectId) return 'Open this page from a project first'
         return titleError ?? userStoryError
     }, [projectId, titleError, userStoryError])
 
-    async function refreshRequirements(nextSelectedId?: number) {
+    /** Selects the given requirement, or the one missing from a known set. */
+    async function refreshRequirements(next: number | Set<number>) {
         const data = await requirementsApi.fetchAll(projectId)
         setRequirements(data)
-        const requirementId = nextSelectedId ?? data[0]?.id ?? null
+        const requirementId =
+            typeof next === 'number'
+                ? next
+                : (data.find((item) => !next.has(item.id))?.id ??
+                  data[0]?.id ??
+                  null)
         setSelectedRequirementId(requirementId)
-        if (requirementId) await loadTestCases(requirementId)
     }
 
     async function handleSaveRequirement(
@@ -221,11 +236,12 @@ export function UploadRequirementsPage() {
             if (editingRequirement) {
                 await requirementsApi.update(editingRequirement.id, payload)
                 await refreshRequirements(editingRequirement.id)
-                showToast('success', 'Requirement updated successfully')
+                showToast('success', 'Requirement updated')
             } else {
+                const known = new Set(requirements.map((item) => item.id))
                 await requirementsApi.create(payload)
-                await refreshRequirements()
-                showToast('success', 'Requirement created successfully')
+                await refreshRequirements(known)
+                showToast('success', 'Requirement created')
             }
             setForm(emptyForm)
             setEditingRequirement(null)
@@ -255,7 +271,7 @@ export function UploadRequirementsPage() {
             const nextSelected = nextRequirements[0]?.id ?? null
             setSelectedRequirementId(nextSelected)
             setTestCases([])
-            showToast('success', 'Requirement deleted successfully')
+            showToast('success', 'Requirement deleted')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
@@ -287,7 +303,7 @@ export function UploadRequirementsPage() {
                 selectedRequirementId
             )
             setTestCases(data.testCases)
-            showToast('success', 'Test cases generated successfully')
+            showToast('success', 'Test cases generated')
         } catch (err) {
             const message = getErrorMessage(err)
             const displayMessage = message.includes('429')
@@ -308,7 +324,7 @@ export function UploadRequirementsPage() {
         try {
             await requirementsApi.deleteTestCases(selectedRequirementId)
             setTestCases([])
-            showToast('success', 'Test cases cleared successfully')
+            showToast('success', 'Test cases cleared')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
@@ -327,7 +343,7 @@ export function UploadRequirementsPage() {
             setTestCases((current) =>
                 current.filter((tc) => tc.id !== testCase.id)
             )
-            showToast('success', 'Test case deleted successfully')
+            showToast('success', 'Test case deleted')
         } catch (err) {
             const message = getErrorMessage(err)
             setError(message)
@@ -339,9 +355,8 @@ export function UploadRequirementsPage() {
         return (
             <div className="flex flex-col gap-8">
                 <PageHeader
-                    title="Requirements & Test Cases"
-                    subtitle="Select a project first to manage its requirements and generated test cases."
-                    right={<Badge className="text-xs">PROJECT REQUIRED</Badge>}
+                    title="Requirements"
+                    subtitle="Requirements live inside a project. Choose one to continue."
                 />
 
                 <AppCard>
@@ -402,12 +417,12 @@ export function UploadRequirementsPage() {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                title={project ? project.name : 'Requirements & Test Cases'}
+                title={project ? project.name : 'Requirements'}
                 subtitle={
                     project
                         ? project.description ||
-                          'Manage requirements and generate comprehensive test cases.'
-                        : 'Manage requirements and generate comprehensive test cases.'
+                          'Write requirements and generate their test cases.'
+                        : 'Write requirements and generate their test cases.'
                 }
                 right={
                     projectsList && projectsList.length > 1 ? (
@@ -426,9 +441,7 @@ export function UploadRequirementsPage() {
                                 label: p.name,
                             }))}
                         />
-                    ) : (
-                        <Badge className="text-xs">AI POWERED SESSION</Badge>
-                    )
+                    ) : null
                 }
             />
 
@@ -466,131 +479,11 @@ export function UploadRequirementsPage() {
                 onCancel={() => setConfirmDeleteTestCase(null)}
             />
 
-            <div className="w-full">
-                <AppCard className="p-6 sm:p-7">
-                    <form
-                        className="flex flex-col gap-6"
-                        onSubmit={handleSaveRequirement}
-                    >
-                        <InlineField
-                            label="Requirement Title"
-                            placeholder="Short requirement title"
-                            value={form.title}
-                            onChange={(event) =>
-                                setForm((current) => ({
-                                    ...current,
-                                    title: event.target.value,
-                                }))
-                            }
-                            onBlur={() =>
-                                setTouchedFields((current) => ({
-                                    ...current,
-                                    title: true,
-                                }))
-                            }
-                            error={
-                                showTitleError
-                                    ? (titleError ?? undefined)
-                                    : undefined
-                            }
-                        />
-
-                        <PromptTextarea
-                            label="Prompt"
-                            hint="Markdown Supported"
-                            value={form.userStory}
-                            onChange={(value) =>
-                                setForm((current) => ({
-                                    ...current,
-                                    userStory: value,
-                                }))
-                            }
-                            onBlur={() =>
-                                setTouchedFields((current) => ({
-                                    ...current,
-                                    userStory: true,
-                                }))
-                            }
-                            placeholder="Paste user stories, acceptance criteria, or PRD content here..."
-                            helperText="Example: As a user, I want to be able to reset my password so that I can regain access to my account if I forget it."
-                            error={
-                                showUserStoryError
-                                    ? (userStoryError ?? undefined)
-                                    : undefined
-                            }
-                        />
-
-                        {error ? (
-                            <p className="text-xs text-red-300">{error}</p>
-                        ) : null}
-
-                        <div className="flex flex-col gap-4 border-t border-(--landing-border) pt-5 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="flex items-center gap-2 text-[11px] text-(--landing-muted)">
-                                <CiCircleAlert size={18} aria-hidden="true" />
-                                <span>
-                                    Generation Mode:{' '}
-                                    <span className="font-semibold text-(--landing-text)">
-                                        Standard
-                                    </span>
-                                </span>
-                            </div>
-
-                            <div className="flex flex-col gap-3 sm:flex-row">
-                                {editingRequirement ? (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="md"
-                                        onClick={() => {
-                                            setEditingRequirement(null)
-                                            setForm(emptyForm)
-                                            setHasSubmitted(false)
-                                            setTouchedFields(emptyTouched)
-                                        }}
-                                    >
-                                        Cancel
-                                    </Button>
-                                ) : null}
-                                <Button
-                                    type="submit"
-                                    variant="secondary"
-                                    size="md"
-                                    disabled={isSaving || !projectId}
-                                >
-                                    {isSaving
-                                        ? 'Saving...'
-                                        : editingRequirement
-                                          ? 'Update Requirement'
-                                          : 'Save Requirement'}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="primary"
-                                    size="md"
-                                    className="w-full bg-(--landing-subtle) text-(--landing-text) opacity-60 hover:bg-(--landing-primary) hover:text-(--landing-card) hover:opacity-80 sm:w-auto"
-                                    disabled={
-                                        isGenerating || !selectedRequirementId
-                                    }
-                                    onClick={() => void handleGenerate()}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        <BsStars />
-                                        <span>
-                                            {isGenerating
-                                                ? 'Generating...'
-                                                : ' Generate Test Cases'}
-                                        </span>
-                                    </div>
-                                </Button>
-                            </div>
-                        </div>
-                    </form>
-                </AppCard>
-
-                <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+                <div className="flex flex-col gap-6">
                     <AppCard>
                         <div className="flex flex-col gap-4">
-                            <h2 className="text-sm font-semibold text-(--landing-text)">
+                            <h2 className="flex min-h-11 items-center text-base font-semibold text-(--landing-text)">
                                 Requirements
                             </h2>
                             {isLoading ? (
@@ -649,19 +542,20 @@ export function UploadRequirementsPage() {
                                                 <button
                                                     type="button"
                                                     className="min-w-0 text-left"
-                                                    onClick={() => {
+                                                    aria-pressed={
+                                                        selectedRequirementId ===
+                                                        requirement.id
+                                                    }
+                                                    onClick={() =>
                                                         setSelectedRequirementId(
                                                             requirement.id
                                                         )
-                                                        handleEditRequirement(
-                                                            requirement
-                                                        )
-                                                    }}
+                                                    }
                                                 >
                                                     <h3 className="text-sm font-semibold text-(--landing-text)">
                                                         {requirement.title}
                                                     </h3>
-                                                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-(--landing-muted)">
+                                                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-(--landing-muted)">
                                                         {requirement.userStory}
                                                     </p>
                                                 </button>
@@ -694,31 +588,119 @@ export function UploadRequirementsPage() {
                                                     />
                                                 </div>
                                             </div>
-                                            {selectedRequirementId ===
-                                            requirement.id ? (
-                                                <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-(--landing-primary)">
-                                                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-(--landing-primary)" />
-                                                    Selected · Form populated
-                                                    above
-                                                </div>
-                                            ) : null}
                                         </div>
                                     ))}
                                 </div>
                             )}
                         </div>
                     </AppCard>
-
                     <AppCard>
-                        <div className="flex flex-col gap-4">
-                            <div className="flex items-center justify-between gap-4">
-                                <h2 className="text-sm font-semibold text-(--landing-text)">
-                                    Test Cases
-                                </h2>
+                        <form
+                            className="flex flex-col gap-5"
+                            onSubmit={handleSaveRequirement}
+                        >
+                            <h2 className="text-base font-semibold">
+                                {editingRequirement
+                                    ? 'Edit requirement'
+                                    : 'Add a requirement'}
+                            </h2>
+                            <InlineField
+                                label="Title"
+                                placeholder="Cancel an appointment"
+                                value={form.title}
+                                onChange={(event) =>
+                                    setForm((current) => ({
+                                        ...current,
+                                        title: event.target.value,
+                                    }))
+                                }
+                                onBlur={() =>
+                                    setTouchedFields((current) => ({
+                                        ...current,
+                                        title: true,
+                                    }))
+                                }
+                                error={
+                                    showTitleError
+                                        ? (titleError ?? undefined)
+                                        : undefined
+                                }
+                            />
+
+                            <PromptTextarea
+                                label="User story"
+                                hint="30 to 500 characters"
+                                value={form.userStory}
+                                onChange={(value) =>
+                                    setForm((current) => ({
+                                        ...current,
+                                        userStory: value,
+                                    }))
+                                }
+                                onBlur={() =>
+                                    setTouchedFields((current) => ({
+                                        ...current,
+                                        userStory: true,
+                                    }))
+                                }
+                                placeholder="As a patient, I want to cancel an appointment up to 24 hours before it starts, so that someone else can take the slot."
+                                helperText="Exact limits and conditions lead to better boundary cases."
+                                error={
+                                    showUserStoryError
+                                        ? (userStoryError ?? undefined)
+                                        : undefined
+                                }
+                            />
+
+                            {error ? (
+                                <p className="text-xs text-(--fail)">{error}</p>
+                            ) : null}
+
+                            <div className="flex flex-col gap-4 border-t border-(--landing-border) pt-5 sm:flex-row sm:items-center sm:justify-end">
+                                <div className="flex flex-col gap-3 sm:flex-row">
+                                    {editingRequirement ? (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="md"
+                                            onClick={() => {
+                                                setEditingRequirement(null)
+                                                setForm(emptyForm)
+                                                setHasSubmitted(false)
+                                                setTouchedFields(emptyTouched)
+                                            }}
+                                        >
+                                            Cancel
+                                        </Button>
+                                    ) : null}
+                                    <Button
+                                        type="submit"
+                                        variant="secondary"
+                                        size="md"
+                                        disabled={isSaving || !projectId}
+                                    >
+                                        {isSaving
+                                            ? 'Saving…'
+                                            : editingRequirement
+                                              ? 'Save changes'
+                                              : 'Add requirement'}
+                                    </Button>
+                                </div>
+                            </div>
+                        </form>
+                    </AppCard>
+                </div>
+                <AppCard>
+                    <div className="flex flex-col gap-4">
+                        <div className="flex items-center justify-between gap-4">
+                            <h2 className="text-base font-semibold whitespace-nowrap text-(--landing-text)">
+                                Test cases
+                            </h2>
+                            <div className="flex flex-wrap items-center justify-end gap-3">
                                 {testCases.length > 0 ? (
                                     <button
                                         type="button"
-                                        className="inline-flex items-center gap-1 text-xs text-(--landing-subtle) transition-colors hover:text-red-300"
+                                        className="inline-flex min-h-11 items-center gap-1 text-sm text-(--landing-muted) hover:text-(--fail)"
                                         onClick={() =>
                                             setConfirmClearCases(true)
                                         }
@@ -727,124 +709,118 @@ export function UploadRequirementsPage() {
                                         Clear all
                                     </button>
                                 ) : null}
+                                <Button
+                                    size="sm"
+                                    disabled={
+                                        isGenerating || !selectedRequirementId
+                                    }
+                                    onClick={() => void handleGenerate()}
+                                >
+                                    {isGenerating
+                                        ? 'Generating…'
+                                        : testCases.length > 0
+                                          ? 'Generate again'
+                                          : 'Generate test cases'}
+                                </Button>
                             </div>
-
-                            {!selectedRequirement ? (
-                                <EmptyState
-                                    icon={
-                                        <LuClipboardList
-                                            size={18}
-                                            aria-hidden="true"
-                                        />
-                                    }
-                                    title="No requirement selected"
-                                    description="Select a requirement from the list to load its saved test cases."
-                                />
-                            ) : isLoading ? (
-                                <div className="grid grid-cols-1 gap-3">
-                                    <div className="rounded-xl border border-(--landing-border) p-4">
-                                        <Skeleton className="h-4 w-1/2" />
-                                        <div className="mt-3 h-3 w-full">
-                                            <Skeleton className="h-3 w-full" />
-                                        </div>
-                                    </div>
-                                    <div className="rounded-xl border border-(--landing-border) p-4">
-                                        <Skeleton className="h-4 w-1/2" />
-                                        <div className="mt-3 h-3 w-full">
-                                            <Skeleton className="h-3 w-full" />
-                                        </div>
-                                    </div>
-                                </div>
-                            ) : testCases.length === 0 ? (
-                                <EmptyState
-                                    icon={
-                                        <LuClipboardList
-                                            size={18}
-                                            aria-hidden="true"
-                                        />
-                                    }
-                                    title="No test cases yet"
-                                    description="Generate test cases for this requirement to see them listed here."
-                                />
-                            ) : (
-                                <div className="flex flex-col gap-4">
-                                    {testCases.map((testCase) => (
-                                        <div
-                                            key={testCase.id}
-                                            className="rounded-xl border border-(--landing-border) bg-(--landing-background)/20 p-4"
-                                        >
-                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                                                <h3 className="text-sm font-semibold text-(--landing-text)">
-                                                    {testCase.title}
-                                                </h3>
-                                                <div className="flex shrink-0 items-center gap-2">
-                                                    <AppBadge
-                                                        variant={testCaseVariant(
-                                                            testCase.type
-                                                        )}
-                                                        className={
-                                                            testCase.type ===
-                                                            'boundary'
-                                                                ? 'border-orange-500/25 bg-orange-500/10 text-orange-300'
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        {testCase.type}
-                                                    </AppBadge>
-                                                    <IconButton
-                                                        icon={
-                                                            <LuTrash2
-                                                                size={13}
-                                                            />
-                                                        }
-                                                        aria-label={`Delete test case: ${testCase.title}`}
-                                                        className="text-red-400/70 hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300"
-                                                        onClick={() =>
-                                                            setConfirmDeleteTestCase(
-                                                                testCase
-                                                            )
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
-                                            <ol className="mt-4 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-(--landing-muted)">
-                                                {testCase.steps.map(
-                                                    (step, stepIndex) => (
-                                                        <li
-                                                            key={`${testCase.id}-${stepIndex}`}
-                                                        >
-                                                            {step}
-                                                        </li>
-                                                    )
-                                                )}
-                                            </ol>
-                                            <p className="mt-4 text-xs leading-relaxed text-(--landing-text)">
-                                                {testCase.expected_result}
-                                            </p>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
                         </div>
-                    </AppCard>
-                </section>
 
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-1 text-xs text-(--landing-subtle)">
-                    <a
-                        href={ROUTES.howItWorks}
-                        className="hover:text-(--landing-text)"
-                    >
-                        View Documentation →
-                    </a>
-                    <span className="hidden sm:inline">·</span>
-                    <a
-                        href={ROUTES.export}
-                        className="hover:text-(--landing-text)"
-                    >
-                        Export Center →
-                    </a>
-                </div>
-            </div>
+                        {!selectedRequirement ? (
+                            <EmptyState
+                                icon={
+                                    <LuClipboardList
+                                        size={18}
+                                        aria-hidden="true"
+                                    />
+                                }
+                                title="No requirement selected"
+                                description="Select a requirement from the list to load its saved test cases."
+                            />
+                        ) : isLoading ? (
+                            <div className="grid grid-cols-1 gap-3">
+                                <div className="rounded-xl border border-(--landing-border) p-4">
+                                    <Skeleton className="h-4 w-1/2" />
+                                    <div className="mt-3 h-3 w-full">
+                                        <Skeleton className="h-3 w-full" />
+                                    </div>
+                                </div>
+                                <div className="rounded-xl border border-(--landing-border) p-4">
+                                    <Skeleton className="h-4 w-1/2" />
+                                    <div className="mt-3 h-3 w-full">
+                                        <Skeleton className="h-3 w-full" />
+                                    </div>
+                                </div>
+                            </div>
+                        ) : testCases.length === 0 ? (
+                            <EmptyState
+                                icon={
+                                    <LuClipboardList
+                                        size={18}
+                                        aria-hidden="true"
+                                    />
+                                }
+                                title="No test cases yet"
+                                description="Generate test cases for this requirement to see them listed here."
+                            />
+                        ) : (
+                            <div className="flex flex-col gap-4">
+                                {testCases.map((testCase) => (
+                                    <div
+                                        key={testCase.id}
+                                        className="rounded-xl border border-(--landing-border) bg-(--landing-background)/20 p-4"
+                                    >
+                                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                            <h3 className="text-sm font-semibold text-(--landing-text)">
+                                                {testCase.title}
+                                            </h3>
+                                            <div className="flex shrink-0 items-center gap-2">
+                                                <span
+                                                    className={`mark mark-${testCase.type} text-sm font-semibold`}
+                                                >
+                                                    {
+                                                        caseTypeLabels[
+                                                            testCase.type
+                                                        ]
+                                                    }
+                                                </span>
+                                                <IconButton
+                                                    icon={
+                                                        <LuTrash2 size={13} />
+                                                    }
+                                                    aria-label={`Delete test case: ${testCase.title}`}
+                                                    className="text-(--fail) hover:border-red-500/30 hover:bg-red-500/10 hover:text-(--fail)"
+                                                    onClick={() =>
+                                                        setConfirmDeleteTestCase(
+                                                            testCase
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+                                        <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-(--landing-muted)">
+                                            {testCase.steps.map(
+                                                (step, stepIndex) => (
+                                                    <li
+                                                        key={`${testCase.id}-${stepIndex}`}
+                                                    >
+                                                        {step}
+                                                    </li>
+                                                )
+                                            )}
+                                        </ol>
+                                        <p className="mt-4 border-t border-(--landing-border) pt-3 text-sm leading-relaxed text-(--landing-text)">
+                                            <span className="font-semibold">
+                                                Expected:{' '}
+                                            </span>
+                                            {testCase.expected_result}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </AppCard>
+            </section>
         </div>
     )
 }

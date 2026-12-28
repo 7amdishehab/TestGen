@@ -13,7 +13,7 @@ export function RequireAuth() {
             <Navigate
                 to={ROUTES.signIn}
                 replace
-                state={{ from: location.pathname }}
+                state={{ from: location.pathname + location.search }}
             />
         )
     }

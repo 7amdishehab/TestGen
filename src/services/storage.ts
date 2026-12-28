@@ -43,6 +43,13 @@ export function setStoredAuthToken(token: string): void {
     document.cookie = `${STORAGE_KEYS.authToken}=${encodeURIComponent(token)}; path=/; SameSite=Lax`
 }
 
+export const SESSION_EXPIRED_EVENT = 'testgen:session-expired'
+
+export function expireSession(): void {
+    clearStoredAuthToken()
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+}
+
 export function clearStoredAuthToken(): void {
     removeItem(STORAGE_KEYS.authToken)
     document.cookie = `${STORAGE_KEYS.authToken}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`

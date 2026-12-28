@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { ROUTES } from '../../../constants/routes'
 import { useAuth } from '../../../hooks/useAuth'
 import { ScrollToTop } from '../../../components/ScrollToTop'
@@ -8,10 +8,12 @@ import { getStoredAuthToken } from '../../../services/storage'
 
 export function AuthLayout() {
     const { isAuthenticated } = useAuth()
+    const { state } = useLocation()
+    const from = (state as { from?: string } | null)?.from
     const hasToken = Boolean(getStoredAuthToken())
 
     if (isAuthenticated || hasToken) {
-        return <Navigate to={ROUTES.dashboard} replace />
+        return <Navigate to={from ?? ROUTES.dashboard} replace />
     }
 
     return (

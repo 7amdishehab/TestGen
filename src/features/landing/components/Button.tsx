@@ -35,9 +35,7 @@ type ButtonAsRouterLinkProps = SharedProps & {
 }
 
 type ButtonProps =
-    | ButtonAsButtonProps
-    | ButtonAsLinkProps
-    | ButtonAsRouterLinkProps
+    ButtonAsButtonProps | ButtonAsLinkProps | ButtonAsRouterLinkProps
 
 const baseClasses =
     'inline-flex items-center justify-center gap-2 rounded-[8px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--landing-primary) focus-visible:ring-offset-2 focus-visible:ring-offset-(--landing-background)'

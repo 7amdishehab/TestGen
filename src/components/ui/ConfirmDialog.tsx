@@ -38,8 +38,8 @@ export function ConfirmDialog({
 
     const confirmClasses =
         variant === 'danger'
-            ? 'bg-red-500/10 border border-red-500/30 text-red-300 hover:bg-red-500/20'
-            : 'bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 hover:bg-yellow-500/20'
+            ? 'bg-red-500/10 border border-red-500/30 text-(--fail) hover:bg-red-500/20'
+            : 'bg-yellow-500/10 border border-yellow-500/30 text-(--edge) hover:bg-yellow-500/20'
 
     return (
         <AnimatePresence>
@@ -72,7 +72,7 @@ export function ConfirmDialog({
                         <div className="w-full max-w-sm rounded-2xl border border-(--landing-border) bg-(--landing-card) p-6 shadow-2xl">
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-400">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-(--fail)">
                                         {icon ?? <LuTriangleAlert size={18} aria-hidden="true" />}
                                     </div>
                                     <h2
