@@ -1,5 +1,5 @@
 export function cn(
-  ...values: Array<string | undefined | null | false>
+    ...values: Array<string | undefined | null | false>
 ): string {
-  return values.filter(Boolean).join(" ");
+    return values.filter(Boolean).join(' ')
 }

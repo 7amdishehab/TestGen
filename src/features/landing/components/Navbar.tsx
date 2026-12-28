@@ -12,7 +12,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
         'inline-flex min-h-11 items-center px-3 font-medium hover:text-(--landing-text)',
         isActive
-            ? 'text-(--landing-text) underline decoration-(--mark-edge) decoration-4 underline-offset-8'
+            ? 'text-(--landing-text) underline decoration-(--landing-primary) decoration-2 underline-offset-8'
             : 'text-(--landing-muted)'
     )
 

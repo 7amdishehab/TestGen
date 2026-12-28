@@ -31,8 +31,11 @@ export function TypeBreakdown({ items }: { items: TestcaseTypeBreakdown[] }) {
                     .map((row) => (
                         <span
                             key={row.type}
-                            className={`mark-${row.type} rounded-[4px]`}
-                            style={{ flexGrow: row.count }}
+                            className="rounded-[4px]"
+                            style={{
+                                flexGrow: row.count,
+                                background: `var(--type-${row.type})`,
+                            }}
                         />
                     ))}
             </div>

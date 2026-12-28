@@ -192,9 +192,7 @@ export const authApi = {
             method: 'POST',
             body: JSON.stringify(body),
             skipAuth: true,
-        }).then((data) =>
-            extractMessage(data, 'Account created successfully')
-        ),
+        }).then((data) => extractMessage(data, 'Account created successfully')),
 
     signIn: (body: { email: string; password: string; rememberMe: boolean }) =>
         apiRequest<AuthUser>('/testcasegenerator/auth/api/auth/signin', {
@@ -220,16 +218,17 @@ export const authApi = {
             method: 'POST',
             body: JSON.stringify(body),
             skipAuth: true,
-        }).then((data) =>
-            extractMessage(data, 'Email verified successfully')
-        ),
+        }).then((data) => extractMessage(data, 'Email verified successfully')),
 
     forgotPassword: (body: { email: string }) =>
-        apiRequest<unknown>('/testcasegenerator/auth/api/auth/forgot-password', {
-            method: 'POST',
-            body: JSON.stringify(body),
-            skipAuth: true,
-        }).then((data) =>
+        apiRequest<unknown>(
+            '/testcasegenerator/auth/api/auth/forgot-password',
+            {
+                method: 'POST',
+                body: JSON.stringify(body),
+                skipAuth: true,
+            }
+        ).then((data) =>
             extractMessage(data, 'Password reset code sent to your email')
         ),
 
@@ -242,9 +241,7 @@ export const authApi = {
             method: 'POST',
             body: JSON.stringify(body),
             skipAuth: true,
-        }).then((data) =>
-            extractMessage(data, 'Password reset successfully')
-        ),
+        }).then((data) => extractMessage(data, 'Password reset successfully')),
 
     getProfile: () =>
         apiRequest<UserProfile>('/testcasegenerator/auth/api/auth/profile'),
@@ -256,12 +253,13 @@ export const authApi = {
         }),
 
     changePassword: (body: { currentPassword: string; newPassword: string }) =>
-        apiRequest<unknown>('/testcasegenerator/auth/api/auth/change-password', {
-            method: 'PATCH',
-            body: JSON.stringify(body),
-        }).then((data) =>
-            extractMessage(data, 'Password changed successfully')
-        ),
+        apiRequest<unknown>(
+            '/testcasegenerator/auth/api/auth/change-password',
+            {
+                method: 'PATCH',
+                body: JSON.stringify(body),
+            }
+        ).then((data) => extractMessage(data, 'Password changed successfully')),
 
     getDashboard: () =>
         apiRequest<DashboardSummary>(
@@ -277,9 +275,7 @@ export const authApi = {
     logout: () =>
         apiRequest<unknown>('/testcasegenerator/auth/api/auth/logout', {
             method: 'POST',
-        }).then((data) =>
-            extractMessage(data, 'Signed out successfully')
-        ),
+        }).then((data) => extractMessage(data, 'Signed out successfully')),
 }
 
 export const projectsApi = {

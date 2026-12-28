@@ -25,8 +25,7 @@ const variantConfig: Record<
     { classes: string; Icon: React.ElementType; spin?: boolean }
 > = {
     success: {
-        classes:
-            'border-emerald-500/30 bg-emerald-500/10 text-(--pass)',
+        classes: 'border-emerald-500/30 bg-emerald-500/10 text-(--pass)',
         Icon: LuCircleCheck,
     },
     error: {

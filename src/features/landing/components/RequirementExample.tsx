@@ -50,7 +50,7 @@ export function RequirementExample() {
 
     return (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-0">
-            <figure className="rounded-lg bg-(--landing-card) p-6 shadow-[0_1px_0_var(--line-strong)] sm:p-8 lg:sticky lg:top-24 lg:z-10 lg:-mr-10">
+            <figure className="rounded-lg border border-(--landing-secondary-border) bg-(--landing-card) p-6 sm:p-8 lg:sticky lg:top-24 lg:z-10 lg:-mr-10">
                 <figcaption className="text-sm font-semibold text-(--landing-subtle)">
                     The requirement
                 </figcaption>

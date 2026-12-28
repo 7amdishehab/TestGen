@@ -36,8 +36,7 @@ export function AppSelect({
     const id = externalId ?? generatedId
     const hintId = hint ? `${id}-hint` : undefined
     const errorId = error ? `${id}-error` : undefined
-    const describedBy =
-        [hintId, errorId].filter(Boolean).join(' ') || undefined
+    const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
 
     return (
         <div className={cn('flex flex-col gap-2', wrapperClassName)}>
@@ -63,7 +62,7 @@ export function AppSelect({
                     aria-invalid={error ? 'true' : 'false'}
                     {...selectProps}
                     className={cn(
-                        'w-full cursor-pointer appearance-none rounded-xl border bg-(--landing-card) py-2.5 pr-10 text-sm text-(--landing-text) outline-none transition-colors',
+                        'w-full cursor-pointer appearance-none rounded-xl border bg-(--landing-card) py-2.5 pr-10 text-sm text-(--landing-text) transition-colors outline-none',
                         leftSlot ? 'pl-9' : 'pl-3',
                         error
                             ? 'border-red-400/70 focus:border-red-400/80 focus:ring-2 focus:ring-red-400/30 focus:ring-offset-1 focus:ring-offset-(--landing-card)'

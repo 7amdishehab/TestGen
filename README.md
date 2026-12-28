@@ -39,7 +39,7 @@ not involved.
 - `src/lib/apiClient.ts`: all requests. A 401 ends the session everywhere.
 - `src/context/AuthContext.tsx`: the signed-in user
 - `src/features/landing`, `src/features/auth`, `src/features/app`: pages by area
-- `src/index.css`: colours and type. Green, red and yellow marks always mean
+- `src/index.css`: colours and type. Mint, violet and pink always mean
   positive, negative and boundary.
 
 `BACKEND_API_GAPS.md` lists what the client still needs from the backend.

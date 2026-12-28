@@ -27,26 +27,31 @@ export function HomePage() {
     return (
         <>
             <Container className="pt-28 pb-16 sm:pt-36 sm:pb-24">
-                <h1 className="max-w-4xl text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.02] font-bold tracking-[-0.035em] text-balance">
-                    Write the requirement. Get the test cases.
-                </h1>
-                <p className="mt-6 max-w-[56ch] text-lg text-(--landing-muted) sm:text-xl">
-                    TestGen reads a user story and drafts the cases that prove
-                    it works, the ones that should fail, and the ones right on
-                    the limit.
-                </p>
-                <div className="mt-8 flex flex-wrap gap-3">
-                    <Button as="link" to={start} size="lg">
-                        {startLabel}
-                    </Button>
-                    <Button
-                        as="link"
-                        to={ROUTES.howItWorks}
-                        variant="secondary"
-                        size="lg"
-                    >
-                        How it works
-                    </Button>
+                <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
+                    <h1 className="text-[42px] leading-[1.05] font-bold text-balance sm:text-[60px]">
+                        Transform Requirements Into{' '}
+                        <span className="text-(--landing-primary)">
+                            Comprehensive Test Cases
+                        </span>
+                    </h1>
+                    <p className="mt-6 max-w-[56ch] text-lg text-(--landing-muted)">
+                        TestGen reads a user story and drafts the cases that
+                        prove it works, the ones that should fail, and the ones
+                        right on the limit.
+                    </p>
+                    <div className="mt-8 flex flex-wrap justify-center gap-3">
+                        <Button as="link" to={start} size="lg">
+                            {startLabel}
+                        </Button>
+                        <Button
+                            as="link"
+                            to={ROUTES.howItWorks}
+                            variant="secondary"
+                            size="lg"
+                        >
+                            How it works
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="mt-14 sm:mt-20">

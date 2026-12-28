@@ -66,14 +66,22 @@ export function ConfirmDialog({
                         initial={{ opacity: 0, scale: 0.96, y: 8 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        transition={{
+                            duration: 0.22,
+                            ease: [0.22, 1, 0.36, 1],
+                        }}
                         className="fixed inset-0 z-50 flex items-center justify-center px-4"
                     >
                         <div className="w-full max-w-sm rounded-2xl border border-(--landing-border) bg-(--landing-card) p-6 shadow-2xl">
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-center gap-3">
                                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-(--fail)">
-                                        {icon ?? <LuTriangleAlert size={18} aria-hidden="true" />}
+                                        {icon ?? (
+                                            <LuTriangleAlert
+                                                size={18}
+                                                aria-hidden="true"
+                                            />
+                                        )}
                                     </div>
                                     <h2
                                         id="confirm-dialog-title"
@@ -92,7 +100,7 @@ export function ConfirmDialog({
                                 <div className="flex items-center justify-end gap-2 pt-2">
                                     <button
                                         type="button"
-                                        className="rounded-[8px] border border-(--landing-border) bg-(--landing-card) px-4 py-2 text-sm font-medium text-(--landing-muted) transition-colors hover:bg-(--landing-background)/30 hover:text-(--landing-text) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--landing-primary)"
+                                        className="rounded-[8px] border border-(--landing-border) bg-(--landing-card) px-4 py-2 text-sm font-medium text-(--landing-muted) transition-colors hover:bg-(--landing-background)/30 hover:text-(--landing-text) focus-visible:ring-2 focus-visible:ring-(--landing-primary) focus-visible:outline-none"
                                         onClick={onCancel}
                                         autoFocus
                                     >
@@ -100,7 +108,7 @@ export function ConfirmDialog({
                                     </button>
                                     <button
                                         type="button"
-                                        className={`rounded-[8px] px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 ${confirmClasses}`}
+                                        className={`rounded-[8px] px-4 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:outline-none ${confirmClasses}`}
                                         onClick={onConfirm}
                                     >
                                         {confirmLabel}
